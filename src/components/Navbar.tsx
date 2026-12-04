@@ -22,7 +22,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { AuthModal } from './AuthModal';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/world', label: '3D World', icon: Globe2 },
   { to: '/rides/find', label: 'Find Ride', icon: Compass },
   { to: '/rides/offer', label: 'Offer Ride', icon: PlusCircle },
@@ -51,7 +51,7 @@ export function Navbar() {
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           {/* Brand */}
-          <NavLink to="/" className="flex shrink-0 items-center gap-2">
+          <NavLink to="/world" className="flex shrink-0 items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20">
               <MapPin className="h-4 w-4 stroke-[2.4]" />
             </div>
@@ -64,11 +64,10 @@ export function Navbar() {
 
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-0.5 xl:flex">
-            {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+            {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
-                end={end}
                 className={({ isActive }) =>
                   `flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
                     isActive
@@ -154,11 +153,10 @@ export function Navbar() {
         {mobileMenuOpen && (
           <div className="border-t border-slate-800 bg-slate-950 px-4 py-3 xl:hidden">
             <nav className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-              {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+              {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
                   to={to}
-                  end={end}
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
                     `flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium ${

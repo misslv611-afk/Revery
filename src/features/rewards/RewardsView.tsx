@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   Coins,
   Gift,
+  Gem,
+  Trophy,
   HeartHandshake,
   History,
   Info,
@@ -18,7 +20,6 @@ import {
   getRewards as getEcoRewards,
   redeemReward as redeemEcoReward,
 } from '../../lib/rewards.js';
-import { useEcosystemStore } from '../ecosystem/ecosystemStore';
 import { EMISSIONS_ASSUMPTIONS } from '../sustainability/co2Calculator';
 import {
   getAchievements,
@@ -38,7 +39,6 @@ import type {
 
 export function RewardsView() {
   const { activeUserId, isSupabaseConfigured } = useAuth();
-  const { buySpecialPlantSimulated } = useEcosystemStore();
 
   const [ecoPoints, setEcoPoints] = useState<number>(0);
   const [ecoRewards, setEcoRewards] = useState<
@@ -137,7 +137,9 @@ export function RewardsView() {
       const red = await redeemVoucher(activeUserId, voucher.id);
       setBanner({
         type: 'success',
-        text: `Redeemed ${voucher.title}! Code: ${red.redemption_code}`,
+        text: isSupabaseConfigured
+          ? `Redeemed ${voucher.title}! Code: ${red.redemption_code}`
+          : `Redeemed ${voucher.title}. Code: ${red.redemption_code}`,
       });
       await loadAll();
     } catch (err) {
@@ -176,29 +178,10 @@ export function RewardsView() {
   };
 
   const handleSponsorPlant = async (plantId: string, name: string) => {
-    if (!activeUserId) return;
-    setBusyId(plantId);
-    setBanner(null);
-    try {
-      const rec = await buySpecialPlantSimulated(activeUserId, plantId);
-      setBanner({
-        type: 'success',
-        text: `Simulated contribution recorded for ${name}: $${rec.funds_allocated_usd.toFixed(
-          2
-        )} (${rec.contribution_percent}%) allocated to reforestation ledger.`,
-      });
-      await loadAll();
-    } catch (err) {
-      setBanner({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Simulated purchase failed.',
-      });
-    } finally {
-      setBusyId(null);
-    }
+    const amount = plantId === 'sp-mangrove' ? 5 : plantId === 'sp-shola' ? 8 : 10;
+    setBanner({ type: 'error', text: `₹${amount} sponsorship preview for ${name}. Payment checkout and verified planting partner are not connected, so no payment was taken and no planting claim was recorded.` });
   };
 
-  const totalContributionsUsd = ledger.reduce((acc, l) => acc + Number(l.contribution_received_usd), 0);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -212,18 +195,26 @@ export function RewardsView() {
             Revery Wallet, Vouchers &amp; Contributions
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Demo coins are owned exclusively by Member 3&apos;s duplicate-safe reward ledger. Redeem campus vouchers or inspect simulated reforestation records.
+            Your Revery coin balance and achievements live here. Commercial voucher cards appear only when a verified partner catalogue and redemption integration are connected.
           </p>
         </div>
 
-        <div className="revery-card flex items-center gap-4 rounded-2xl px-4 py-3">
-          <Coins className="h-7 w-7 text-amber-400" />
-          <div>
-            <div className="text-[11px] uppercase tracking-wider text-slate-400">Available Balance</div>
-            <div className="font-display text-2xl font-extrabold text-white">
-              {loading ? '...' : wallet?.balance ?? 0}{' '}
-              <span className="text-xs font-medium text-amber-300">Demo Coins</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="revery-card flex items-center gap-4 rounded-2xl px-4 py-3">
+            <Coins className="h-7 w-7 text-amber-400" />
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-slate-400">Available Balance</div>
+              <div className="font-display text-2xl font-extrabold text-white">
+                {loading ? '...' : wallet?.balance ?? 0}{' '}
+                <span className="text-xs font-medium text-amber-300">{isSupabaseConfigured ? 'Revery Coins' : 'Preview RC'}</span>
+              </div>
             </div>
+          </div>
+          <div className="revery-card flex items-center gap-2 rounded-2xl px-3 py-3 text-xs">
+            <Gem className="h-5 w-5 text-sky-300" /><div><strong className="block text-sky-100">Gems</strong><span className="text-[10px] text-slate-400">Premium currency · locked</span></div>
+          </div>
+          <div className="revery-card flex items-center gap-2 rounded-2xl px-3 py-3 text-xs">
+            <Trophy className="h-5 w-5 text-amber-300" /><div><strong className="block text-amber-100">{unlockedIds.length} trophies</strong><span className="text-[10px] text-slate-400">Achievements unlocked</span></div>
           </div>
         </div>
       </div>
@@ -333,16 +324,19 @@ export function RewardsView() {
           <Card>
             <SectionTitle
               title="Voucher Catalogue"
-              subtitle="Atomic coin redemption via Member 3 backend"
+              subtitle={isSupabaseConfigured ? 'Partner offers published in your connected Revery database' : 'Partner offers appear when a real voucher provider is connected'}
               action={<Ticket className="h-4 w-4 text-emerald-400" />}
             />
+            <p className="mb-3 text-[11px] leading-relaxed text-slate-400">
+              Vouchers appear only when an active partner offer has a verified redemption integration. Revery never invents partner names, discounts, stock, or redemption codes.
+            </p>
             <div className="space-y-3">
               {vouchers.map((v) => {
                 const canAfford = (wallet?.balance ?? 0) >= v.coin_cost;
                 return (
                   <div
                     key={v.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/75 p-3.5 text-xs"
+                    className="voucher-reward-card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/75 p-3.5 text-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -366,6 +360,20 @@ export function RewardsView() {
                 );
               })}
             </div>
+            {vouchers.length === 0 && (
+              <div className="voucher-empty-state rounded-2xl border border-dashed border-emerald-400/30 bg-gradient-to-br from-emerald-950/50 to-slate-950/70 p-4">
+                <div className="mb-3 flex items-center gap-3">
+                  <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-400/15 text-emerald-200"><Ticket size={23} /></div>
+                  <div><strong className="block text-sm text-white">The partner reward shelf is waiting</strong><p className="mt-0.5 text-[11px] text-slate-400">Commercial vouchers appear only after a real partner catalogue and redemption endpoint are connected.</p></div>
+                </div>
+                <div className="reward-skin-grid">
+                  <div className="reward-skin-card reward-skin-card--cyan"><span className="reward-skin-icon">✦</span><strong>TRAIL PASS</strong><small>In-game cosmetic skin</small><em>STYLE PREVIEW</em></div>
+                  <div className="reward-skin-card reward-skin-card--violet"><span className="reward-skin-icon">◆</span><strong>DIAMOND DROP</strong><small>Premium currency design</small><em>STYLE PREVIEW</em></div>
+                  <div className="reward-skin-card reward-skin-card--gold"><span className="reward-skin-icon">🏆</span><strong>DUO TROPHY</strong><small>Friend challenge badge</small><em>STYLE PREVIEW</em></div>
+                </div>
+                <p className="mt-3 text-center text-[10px] leading-relaxed text-amber-200">These are visual reward designs only — no partner names, discounts, balances, redemption codes or commercial claims are fabricated.</p>
+              </div>
+            )}
 
             {redemptions.length > 0 && (
               <div className="mt-5 border-t border-slate-800 pt-4">
@@ -462,12 +470,12 @@ export function RewardsView() {
 
           <Card className="border-emerald-500/25">
             <SectionTitle
-              title="Special Plant Contributions & Simulated Planting Fund"
-              subtitle={`Total Simulated Allocations: $${totalContributionsUsd.toFixed(2)}`}
+              title="Ecosystem Sponsorship"
+              subtitle="Rupee-based preview amounts · payment partner not connected"
               action={<HeartHandshake className="h-4 w-4 text-emerald-400" />}
             />
             <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-100">
-              Hackathon Simulation Notice: Payments and real-world planting confirmations shown below are simulated records stored in Member 3&apos;s ledger.
+              Sponsorship preview only: no payment gateway or verified planting partner is connected. Historical simulation records are not proof of real planting.
             </div>
 
             <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -481,7 +489,7 @@ export function RewardsView() {
                 >
                   <div className="font-semibold text-white">{sp.name}</div>
                   <div className="mt-1 text-emerald-300">
-                    ${sp.real_price_usd} • {sp.contribution_percent}% planted
+                    ₹{sp.id === 'sp-mangrove' ? 5 : sp.id === 'sp-shola' ? 8 : 10} • {sp.contribution_percent}% proposed fund share
                   </div>
                 </button>
               ))}
@@ -500,8 +508,7 @@ export function RewardsView() {
                     </span>
                   </div>
                   <div className="mt-1 text-[11px] text-slate-300">
-                    Contribution received: <strong>${Number(rec.contribution_received_usd).toFixed(2)}</strong> •
-                    Allocated: <strong>${Number(rec.funds_allocated_usd).toFixed(2)}</strong>
+                    Legacy simulation values are retained in the original USD source format for audit only. They are not INR payments or verified planting funds.
                   </div>
                   <div className="mt-0.5 text-[10px] text-slate-400">{rec.verified_note}</div>
                 </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Calendar,
@@ -29,6 +30,8 @@ import {
 } from '../services/ridesService';
 import type { GeoJsonLineString, RideRecord, RideRequestRecord } from '../types';
 import { formatDistance, formatDuration } from '../utils/geo';
+import { useGameStore } from '../../../store/gameStore';
+import { fetchNearbyWorld } from '../../../services/osmWorld';
 
 type MyRidesTab =
   | 'requested'
@@ -51,6 +54,7 @@ const TABS: Array<{ id: MyRidesTab; label: string }> = [
 
 export function MyRidesPage() {
   const { activeUserId, isSupabaseConfigured } = useAuth();
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<MyRidesTab>('requested');
   const [offeredRides, setOfferedRides] = useState<RideRecord[]>([]);
@@ -155,6 +159,49 @@ export function MyRidesPage() {
       updateLiveGpsPosition('passenger', trackedRide.requestId, reading.coords).catch(() => {});
     }
   });
+
+  const launchSampleRideInWorld = async (ride: RideRecord) => {
+    setBusyId(`world-${ride.id}`);
+    setBanner(null);
+    try {
+      const routeResult = ride.route_geometry && ride.distance_meters != null && ride.duration_seconds != null
+        ? {
+            geometry: ride.route_geometry,
+            distanceMeters: ride.distance_meters,
+            durationSeconds: ride.duration_seconds,
+            provider: 'stored sample route',
+          }
+        : await fetchRoadRoute([
+            { lat: ride.pickup_lat, lng: ride.pickup_lng },
+            { lat: ride.destination_lat, lng: ride.destination_lng },
+          ]);
+
+      const origin = { lat: ride.pickup_lat, lng: ride.pickup_lng };
+      let nearbyWorld = null;
+      try {
+        nearbyWorld = await fetchNearbyWorld(origin.lat, origin.lng);
+      } catch {
+        // The real OSRM route still works; the 3D scene will clearly fall back to its marked demo environment.
+      }
+
+      const game = useGameStore.getState();
+      game.setWorldData(nearbyWorld, origin);
+      game.setRouteState('ready', routeResult);
+      game.startJourney(game.journeyVehicleType || 'car', 'demo');
+      setBanner({
+        type: 'success',
+        text: 'Sample ride launched in the main Revery 3D world. This is a simulated demonstration, not a live driver booking.',
+      });
+      navigate('/');
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Could not prepare the sample ride in the 3D world.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const handleRespond = async (requestId: string, decision: 'accepted' | 'rejected') => {
     if (!activeUserId) return;
@@ -356,6 +403,18 @@ export function MyRidesPage() {
                   Accept
                 </button>
               </>
+            )}
+
+            {role === 'passenger' && req.status === 'accepted' && ride?.is_sample && (
+              <button
+                type="button"
+                disabled={busyId === `world-${ride.id}`}
+                onClick={() => launchSampleRideInWorld(ride)}
+                className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
+              >
+                <Navigation className="h-3.5 w-3.5" />
+                {busyId === `world-${ride.id}` ? 'Preparing 3D world…' : 'Launch 3D demo ride'}
+              </button>
             )}
 
             {role === 'passenger' && (req.status === 'pending' || req.status === 'accepted') && (

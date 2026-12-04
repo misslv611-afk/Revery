@@ -41,10 +41,33 @@
 }
 
 .glass-panel {
-  background: linear-gradient(145deg, rgba(20, 45, 33, 0.88), rgba(6, 18, 13, 0.8));
+  background: linear-gradient(145deg, rgba(35, 28, 49, 0.9), rgba(8, 17, 25, 0.86));
   border: 1px solid var(--line);
   box-shadow: 0 18px 50px rgba(0, 8, 4, 0.28), inset 0 1px rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(16px) saturate(125%);
+}
+
+.world-marker {
+  width: max-content;
+  max-width: 160px;
+  padding: 6px 9px;
+  border: 1px solid rgba(216, 183, 255, 0.45);
+  border-radius: 9px;
+  color: #f0e8f8;
+  background: rgba(21, 14, 31, 0.88);
+  box-shadow: 0 8px 25px rgba(13, 6, 25, 0.45);
+  cursor: pointer;
+  font: 600 9px/1.2 Inter, sans-serif;
+  text-align: left;
+}
+
+.world-marker span {
+  display: block;
+  margin-bottom: 2px;
+  color: #c895ff;
+  font-size: 7px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 .top-bar {
@@ -256,6 +279,129 @@
   margin-top: 2px;
   color: #8ea295;
   font-size: 9px;
+}
+
+.location-status .world-mode {
+  color: #c6a3e8;
+}
+
+.location-status .world-mode.live {
+  color: #78d99a;
+}
+
+.world-context {
+  position: absolute;
+  top: 50%;
+  right: 94px;
+  width: 290px;
+  padding: 20px;
+  border-radius: 20px;
+  transform: translateY(-50%);
+}
+
+.world-context h2 {
+  margin: 0 26px 10px 0;
+  color: #f1e9f7;
+  font-family: 'Marcellus', serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.context-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  color: #b9aabd;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.context-copy,
+.context-label {
+  color: #b9afc1;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.context-label {
+  margin: 16px 0 7px;
+  color: #897c91;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.wallet-totals {
+  display: flex;
+  gap: 8px;
+}
+
+.wallet-totals span {
+  flex: 1;
+  padding: 9px;
+  border: 1px solid rgba(214, 174, 117, 0.14);
+  border-radius: 10px;
+  color: #a79aa8;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 9px;
+}
+
+.wallet-totals b {
+  display: block;
+  margin-top: 3px;
+  color: #e8d29c;
+  font-size: 13px;
+}
+
+.context-transactions {
+  display: grid;
+  gap: 6px;
+}
+
+.context-transactions > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  color: #c7bdca;
+  font-size: 9px;
+}
+
+.context-transactions span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-transactions b {
+  color: #d98b83;
+}
+
+.context-transactions b.positive {
+  color: #79d69b;
+}
+
+.context-action {
+  display: flex;
+  width: 100%;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 16px;
+  border: 1px solid rgba(205, 165, 239, 0.28);
+  border-radius: 11px;
+  color: #efe5f5;
+  background: linear-gradient(135deg, rgba(104, 64, 132, 0.48), rgba(72, 40, 83, 0.3));
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .gps-button {
@@ -943,6 +1089,15 @@
     right: 12px;
   }
 
+  .world-context {
+    top: auto;
+    right: 15px;
+    bottom: 84px;
+    left: 15px;
+    width: auto;
+    transform: none;
+  }
+
   .bottom-nav {
     bottom: 12px;
     width: calc(100% - 24px);
@@ -1036,3 +1191,175 @@
     font-size: 11px;
   }
 }
+
+/* REVERY IMMERSIVE PORTALS — feature views float above the persistent world. */
+.revery-experience { position: relative; min-height: 100svh; overflow: hidden; isolation: isolate; background: #101b19; }
+.revery-experience > .game-shell { position: fixed; inset: 0; min-height: 100svh; }
+.immersive-feature-shell {
+  position: fixed; z-index: 40; inset: clamp(12px, 2.2vw, 28px) clamp(12px, 3vw, 38px) clamp(88px, 11vh, 112px);
+  overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+  border: 1px solid rgba(211, 239, 189, .25); border-radius: 28px;
+  background: linear-gradient(145deg, rgba(24, 43, 37, .96), rgba(9, 21, 20, .94) 58%, rgba(27, 40, 31, .96));
+  box-shadow: 0 34px 90px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -18px 45px rgba(0,0,0,.2);
+  backdrop-filter: blur(26px) saturate(1.3); transform-style: preserve-3d; perspective: 1400px;
+}
+.immersive-feature-shell::before { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: radial-gradient(ellipse at 12% 0%, rgba(173,224,126,.14), transparent 38%), radial-gradient(ellipse at 100% 100%, rgba(106,174,144,.10), transparent 42%); }
+.immersive-feature-header { position: relative; z-index: 1; flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-bottom: 1px solid rgba(222,239,212,.12); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015)); }
+.immersive-feature-header span { color: #b9d79b; letter-spacing: .2em; font-size: 9px; font-weight: 800; }
+.immersive-feature-header h1 { margin: 2px 0 0; color: #f3f5e8; font: 500 24px/1.1 'Marcellus', Georgia, serif; }
+.immersive-feature-header p { margin: 4px 0 0; color: #a8b7a9; font-size: 11px; }
+.feature-back, .feature-close { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; color: #e7f0dd; border: 1px solid rgba(225,245,211,.2); border-radius: 14px; background: linear-gradient(145deg, rgba(174,221,136,.19), rgba(255,255,255,.035)); box-shadow: 0 7px 18px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.16); }
+.feature-close { margin-left: auto; }
+.immersive-feature-content { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px; scrollbar-width: thin; scrollbar-color: rgba(187,220,156,.35) transparent; }
+.immersive-feature-content > * { max-width: 100%; }
+.immersive-feature-content .min-h-screen { min-height: auto !important; background: transparent !important; }
+.immersive-feature-content .mx-auto { max-width: 100%; }
+.immersive-feature-content .revery-card, .immersive-feature-content [class*="rounded-2xl"][class*="border"] { box-shadow: 0 14px 28px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.06); }
+.app-loading { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 14px; color: #d8e7d0; background: radial-gradient(circle at 50% 40%, #294737, #0b1715 65%); font: 12px/1.4 system-ui,sans-serif; letter-spacing: .08em; }
+.loading-orb { width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(210,241,175,.35); border-top-color: #d4ed9c; box-shadow: 0 0 28px rgba(166,221,115,.35), inset 0 0 18px rgba(166,221,115,.2); animation: revery-orbit 1s linear infinite; }
+@keyframes revery-orbit { to { transform: rotate(360deg); } }
+
+/* Small-screen game HUD: controls remain in-world and thumb reachable. */
+@media (max-width: 720px) {
+  .top-bar { top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; align-items: flex-start; }
+  .brand-copy small { display: none; }
+  .brand-glyph { width: 32px; height: 32px; }
+  .level-wrap { margin-top: 4px; }
+  .player-stats { gap: 5px; }
+  .stat-chip { min-height: 34px; padding: 0 9px; font-size: 10px; }
+  .ecosystem-shortcut { display: none; }
+  .avatar-chip { width: 36px; height: 36px; }
+  .left-panel { display: none; }
+  .right-panel { top: auto; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .right-panel .tool-stack { gap: 7px; }
+  .right-panel .tool-button { width: 38px; height: 38px; border-radius: 13px; }
+  .bottom-nav { left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); height: 60px; padding: 5px; display: flex; justify-content: space-around; gap: 2px; border-radius: 20px; background: rgba(9,20,17,.88); backdrop-filter: blur(20px); }
+  .nav-button { flex: 1 1 0; min-width: 0; gap: 3px; padding: 5px 2px; font-size: 9px; }
+  .nav-button svg { width: 17px; height: 17px; }
+  .nav-button span { white-space: nowrap; }
+  .world-context { left: 12px; right: 12px; top: 72px; width: auto; max-width: none; }
+  .mobility-drawer { inset: auto 8px calc(78px + env(safe-area-inset-bottom)) 8px; width: auto; max-height: min(76svh, 680px); border-radius: 24px; }
+  .mobility-map { min-height: 230px; }
+  .immersive-feature-shell { inset: max(7px, env(safe-area-inset-top)) 7px calc(76px + env(safe-area-inset-bottom)); border-radius: 22px; }
+  .immersive-feature-header { padding: 12px; gap: 10px; }
+  .immersive-feature-header h1 { font-size: 20px; }
+  .immersive-feature-header p { max-width: 220px; font-size: 10px; }
+  .feature-back, .feature-close { width: 36px; height: 36px; flex-basis: 36px; border-radius: 12px; }
+  .immersive-feature-content { padding: 10px; }
+}
+@media (max-width: 390px) {
+  .player-stats .stat-chip { font-size: 9px; padding: 0 7px; }
+  .nav-button { font-size: 8px; }
+  .right-panel .tool-stack .tool-button:nth-child(n+5) { display: none; }
+}
+.journey-preview-card { margin-top: 10px; padding: 13px; display: grid; gap: 9px; border: 1px solid rgba(190,231,152,.2); border-radius: 16px; background: linear-gradient(145deg, rgba(174,221,136,.12), rgba(255,255,255,.035)); box-shadow: 0 12px 24px rgba(0,0,0,.18), inset 0 1px rgba(255,255,255,.12); }
+.journey-preview-card > div:first-child { display: grid; gap: 3px; }
+.journey-preview-card strong { color: #edf5df; font-size: 12px; }
+.journey-preview-card small { color: #aab9a8; font-size: 10px; line-height: 1.45; }
+.journey-preview-card .primary-action { justify-content: center; width: 100%; }
+.journey-progress { height: 5px; overflow: hidden; border-radius: 99px; background: rgba(255,255,255,.12); }
+.journey-progress span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#83bd6b,#e1e99b); transition: width .15s linear; }
+.journey-coin-note { color: #f1d98e !important; }
+
+/* Ecosystem opens as a distinct full-screen island world, not a small modal. */
+.immersive-feature-shell.ecosystem-portal { inset: 0; z-index: 60; border-radius: 0; border: 0; background: radial-gradient(ellipse at 50% 0%, rgba(45,105,66,.38), transparent 48%), linear-gradient(160deg, rgba(9,26,20,.99), rgba(6,17,16,.99)); }
+.immersive-feature-shell.ecosystem-portal .immersive-feature-header { padding: max(18px, env(safe-area-inset-top)) 24px 18px; }
+.immersive-feature-shell.ecosystem-portal .immersive-feature-content { padding: clamp(12px,2vw,28px); }
+.journey-vehicle-picker { display:flex; gap:7px; }
+.journey-vehicle-picker button { display:inline-flex; align-items:center; gap:6px; border:1px solid rgba(220,240,210,.18); border-radius:11px; padding:8px 12px; color:#c6d5c4; background:rgba(12,28,22,.72); font-size:11px; }
+.journey-vehicle-picker button.selected { color:#132018; background:#c6e994; border-color:#c6e994; font-weight:800; }
+.journey-vehicle-picker button:disabled { opacity:.6; }
+
+.voucher-reward-card { position:relative; overflow:hidden; background:linear-gradient(115deg,rgba(36,74,58,.88),rgba(22,34,48,.92) 55%,rgba(57,39,83,.82)) !important; box-shadow:0 12px 24px rgba(0,0,0,.24), inset 0 1px rgba(255,255,255,.12); }
+.voucher-reward-card::after { content:''; position:absolute; inset:auto -28px -48px auto; width:120px; height:120px; border-radius:50%; border:1px solid rgba(220,245,178,.16); box-shadow:0 0 0 12px rgba(220,245,178,.035),0 0 0 26px rgba(220,245,178,.025); pointer-events:none; }
+.voucher-empty-state { box-shadow:0 18px 36px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.08); }
+
+
+/* Arcade reward skins: original Revery artwork, not copied commercial voucher branding. */
+.reward-skin-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.reward-skin-card { min-height:132px; position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; padding:12px; border-radius:16px; border:1px solid rgba(255,255,255,.22); box-shadow:0 12px 22px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.22); transform:perspective(500px) rotateX(2deg); }
+.reward-skin-card::after { content:''; position:absolute; width:110px; height:110px; right:-40px; top:-35px; border-radius:50%; border:1px solid rgba(255,255,255,.22); box-shadow:0 0 0 10px rgba(255,255,255,.05),0 0 0 22px rgba(255,255,255,.035); }
+.reward-skin-card--cyan { background:linear-gradient(145deg,#087d9d,#164b83 65%,#192d5d); }
+.reward-skin-card--violet { background:linear-gradient(145deg,#7b3bb8,#402a85 65%,#22265d); }
+.reward-skin-card--gold { background:linear-gradient(145deg,#b87919,#84501a 65%,#49331d); }
+.reward-skin-card strong { z-index:1; color:#fff; font-size:11px; letter-spacing:.08em; text-shadow:0 2px 5px rgba(0,0,0,.35); }
+.reward-skin-card small { z-index:1; color:rgba(255,255,255,.78); font-size:9px; line-height:1.3; }
+.reward-skin-card em { z-index:1; align-self:flex-start; border:1px solid rgba(255,255,255,.34); border-radius:99px; padding:3px 6px; color:#fff; font-size:7px; font-style:normal; font-weight:900; letter-spacing:.1em; background:rgba(0,0,0,.16); }
+.reward-skin-icon { z-index:1; align-self:flex-end; display:grid; place-items:center; width:30px; height:30px; border-radius:10px; color:#fff; font-size:20px; background:rgba(255,255,255,.16); box-shadow:inset 0 1px rgba(255,255,255,.3); }
+@media(max-width:480px){.reward-skin-grid{grid-template-columns:1fr}.reward-skin-card{min-height:90px}}
+
+/* Multi-region real-world explorer controls */
+.mobility-map-toolbar {
+  position: absolute;
+  z-index: 2;
+  top: 132px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.region-chip,
+.map-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgba(199, 229, 191, 0.2);
+  border-radius: 11px;
+  color: #dce9d9;
+  background: rgba(8, 24, 16, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 8, 4, 0.26);
+  pointer-events: auto;
+  backdrop-filter: blur(10px);
+}
+.region-chip { min-width: 0; max-width: 58%; }
+.region-chip > span { overflow: hidden; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.region-chip small { overflow: hidden; color: #8da493; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.region-chip > svg { flex: 0 0 auto; color: #aeda79; }
+.map-toolbar-actions { padding: 3px; }
+.map-toolbar-actions .map-utility { min-height: 26px; padding: 5px 7px; }
+.mobility-layer-panel {
+  padding: 8px 12px 9px;
+  border-top: 1px solid var(--line);
+  background: rgba(8, 25, 17, 0.98);
+}
+.layer-heading { display: flex; align-items: center; gap: 7px; color: #c8d9c9; font-size: 10px; font-weight: 700; }
+.layer-heading > svg { color: #aeda79; }
+.layer-heading select {
+  margin-left: auto;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: #dce9d9;
+  background: #13291e;
+  font-size: 9px;
+}
+.layer-toggles { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.layer-toggles button {
+  padding: 5px 8px;
+  border: 1px solid rgba(199, 229, 191, 0.16);
+  border-radius: 8px;
+  color: #8fa293;
+  background: rgba(255,255,255,.025);
+  cursor: pointer;
+  font-size: 9px;
+}
+.layer-toggles button.active { border-color: rgba(174,218,121,.42); color: #d8edbd; background: rgba(174,218,121,.1); }
+.map-data-status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; margin-top: 7px; color: #758c7b; font-size: 8px; line-height: 1.35; }
+.region-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #aeda79; box-shadow: 0 0 0 5px rgba(174,218,121,.09); }
+.mobility-map .maplibregl-ctrl-attrib { font-size: 8px; }
+.mobility-map .maplibregl-ctrl-group { background: #102319; }
+.mobility-map .maplibregl-ctrl-group button { filter: invert(.85) sepia(.2) hue-rotate(55deg); }
+@media (max-width: 640px) {
+  .mobility-map-toolbar { top: 132px; left: 9px; right: 9px; }
+  .region-chip { max-width: 52%; }
+  .map-data-status { font-size: 7px; }
+}
+
+.layer-toggles button:disabled { cursor: not-allowed; opacity: .5; }
+
+@media (max-width: 640px) { .mobility-map-toolbar { flex-wrap: wrap; } .map-toolbar-actions { gap: 3px; } .map-toolbar-actions .map-utility { padding: 5px 6px; font-size: 8px; } }

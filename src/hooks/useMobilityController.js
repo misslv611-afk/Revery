@@ -22,6 +22,7 @@ export function useMobilityController() {
     setGpsState('requesting', 'Waiting for GPS permission', null)
 
     const loadNearbyWorld = async (reading) => {
+      if (!useGameStore.getState().worldFollowGps) return
       const origin = reading.coords
       if (
         lastWorldOrigin.current
@@ -43,7 +44,13 @@ export function useMobilityController() {
           'tracking',
           label || `${origin.lat.toFixed(5)}, ${origin.lng.toFixed(5)}`,
           null,
-          { roads: world.roads.length, buildings: world.buildings.length, parks: world.parks.length },
+          {
+            roads: world.roads.length,
+            buildings: world.buildings.length,
+            parks: world.parks.length,
+            waters: world.waters.length,
+            pointsOfInterest: world.pointsOfInterest.length,
+          },
         )
       } catch (error) {
         if (error.name !== 'AbortError' && active) {

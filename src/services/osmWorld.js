@@ -24,6 +24,11 @@ export async function fetchNearbyWorld(latitude, longitude, signal) {
       way(around:320,${latitude},${longitude})["leisure"="park"];
       way(around:320,${latitude},${longitude})["leisure"="garden"];
       way(around:320,${latitude},${longitude})["landuse"~"grass|forest|recreation_ground"];
+      way(around:320,${latitude},${longitude})["natural"="water"];
+      way(around:320,${latitude},${longitude})["waterway"="riverbank"];
+      node(around:320,${latitude},${longitude})["tourism"];
+      node(around:320,${latitude},${longitude})["historic"];
+      node(around:320,${latitude},${longitude})["amenity"~"place_of_worship|library|community_centre"];
     );
     (._;>;);
     out body;
@@ -45,6 +50,8 @@ export async function fetchNearbyWorld(latitude, longitude, signal) {
   const roads = []
   const buildings = []
   const parks = []
+  const waters = []
+  const pointsOfInterest = []
 
   payload.elements
     .filter((element) => element.type === 'way' && element.nodes)
@@ -86,7 +93,35 @@ export async function fetchNearbyWorld(latitude, longitude, signal) {
         const z = points.reduce((sum, point) => sum + point.z, 0) / points.length
         parks.push({ id: way.id, x, z })
       }
+      if (
+        (way.tags?.natural === 'water' || way.tags?.waterway === 'riverbank')
+        && waters.length < 8
+      ) {
+        waters.push({ id: way.id, points })
+      }
     })
 
-  return { roads, buildings, parks }
+  payload.elements
+    .filter((element) => (
+      element.type === 'node'
+      && element.tags
+      && (element.tags.name || element.tags['name:en'])
+      && (element.tags.tourism || element.tags.historic || element.tags.amenity)
+    ))
+    .slice(0, 12)
+    .forEach((node) => {
+      const position = toLocalPoint(node.lat, node.lon, center)
+      if (Math.abs(position.x) < 18 && Math.abs(position.z) < 18) {
+        pointsOfInterest.push({
+          id: node.id,
+          name: node.tags.name || node.tags['name:en'],
+          category: node.tags.tourism || node.tags.historic || node.tags.amenity,
+          latitude: node.lat,
+          longitude: node.lon,
+          ...position,
+        })
+      }
+    })
+
+  return { roads, buildings, parks, waters, pointsOfInterest }
 }

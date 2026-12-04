@@ -22,7 +22,7 @@ import { EcosystemIsland3D, ISLAND_THEMES } from '../components/EcosystemIsland3
 import { useEcosystemStore } from '../ecosystemStore';
 
 export function EcosystemPage() {
-  const { activeUserId } = useAuth();
+  const { activeUserId, isSupabaseConfigured } = useAuth();
   const {
     catalog,
     inventory,
@@ -45,7 +45,6 @@ export function EcosystemPage() {
     removeItem,
     saveLayout,
     unlockWithCoins,
-    buySpecialPlantSimulated,
   } = useEcosystemStore();
 
   const [coinBalance, setCoinBalance] = useState<number>(0);
@@ -90,23 +89,8 @@ export function EcosystemPage() {
     }
   };
 
-  const handleSimulatedPurchase = async (plantId: string, name: string) => {
-    if (!activeUserId) return;
-    setBusyId(plantId);
-    setBanner(null);
-    try {
-      const record = await buySpecialPlantSimulated(activeUserId, plantId);
-      setBanner({
-        type: 'success',
-        text: `Simulated purchase complete for ${name}: $${record.contribution_received_usd.toFixed(
-          2
-        )} (${record.contribution_percent}%) recorded in the Simulated Planting Fund. Click the island to place it!`,
-      });
-    } catch (err) {
-      setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Purchase failed.' });
-    } finally {
-      setBusyId(null);
-    }
+  const handleSimulatedPurchase = async (_plantId: string, name: string) => {
+    setBanner({ type: 'error', text: `₹ sponsorship preview for ${name}: payment checkout and a verified planting partner are not connected yet. No payment was taken and no planting claim was recorded.` });
   };
 
   const handleSave = async () => {
@@ -128,14 +112,14 @@ export function EcosystemPage() {
             My Living Eco Island
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Unlock native trees, flowers, ponds, and decorations with earned Revery coins, arrange your 3D sanctuary, and support simulated real-world planting drives.
+            Unlock distinct trees, shrubs, flowers, grasses, and garden props with Revery coins. Arrange your 3D island and preview future rupee-based planting sponsorships.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-200">
             <Coins className="h-4 w-4 text-amber-400" />
-            {coinBalance} Revery Coins
+            {coinBalance} {isSupabaseConfigured ? 'Revery Coins' : 'Preview RC'}
           </div>
           <button
             type="button"
@@ -344,20 +328,21 @@ export function EcosystemPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-1.5 text-sm font-bold text-white">
                 <HeartHandshake className="h-4 w-4 text-emerald-400" />
-                Special Real-World Planting Collection
+                Rupee Sponsorship Preview
               </h2>
               <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-                Simulated Checkout
+                ₹ Preview Only
               </span>
             </div>
             <p className="mt-1 mb-3 text-[11px] text-slate-400">
-              Each special sapling displays its exact simulated contribution percentage allocated to real-world planting records in Member 3&apos;s ledger.
+              Choose a small ₹ contribution preview. Real payment checkout and verified planting-partner integration must be connected before money can be collected or planting can be claimed.
             </p>
 
             <div className="space-y-2.5">
               {specialPlants.map((sp) => {
                 const isUnlocked = unlockedSet.has(sp.id);
-                const contribUsd = ((sp.real_price_usd * sp.contribution_percent) / 100).toFixed(2);
+                const sponsorInr = sp.id === 'sp-mangrove' ? 5 : sp.id === 'sp-shola' ? 8 : 10;
+                const contribInr = ((sponsorInr * sp.contribution_percent) / 100).toFixed(2);
                 return (
                   <div
                     key={sp.id}
@@ -368,7 +353,7 @@ export function EcosystemPage() {
                         <div className="font-semibold text-white">{sp.name}</div>
                         <p className="mt-0.5 text-[11px] text-slate-300">{sp.description}</p>
                         <div className="mt-1.5 inline-flex items-center gap-2 rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                          {sp.contribution_percent}% goes to Planting Fund (${contribUsd})
+                          {sp.contribution_percent}% proposed for planting fund (₹{contribInr})
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1.5">
@@ -378,7 +363,7 @@ export function EcosystemPage() {
                           onClick={() => handleSimulatedPurchase(sp.id, sp.name)}
                           className="rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
                         >
-                          {busyId === sp.id ? 'Processing...' : `Sponsor $${sp.real_price_usd}`}
+                          Sponsor ₹{sponsorInr}
                         </button>
                         {isUnlocked && (
                           <button
@@ -398,7 +383,7 @@ export function EcosystemPage() {
 
             {ledger.length > 0 && (
               <div className="mt-3 border-t border-slate-800 pt-2.5 text-[11px] text-slate-400">
-                Latest simulated planting record: <strong className="text-emerald-300">{ledger[0].plant_name}</strong> (${ledger[0].funds_allocated_usd.toFixed(2)} allocated)
+                Legacy simulation record retained for audit only: <strong className="text-emerald-300">{ledger[0].plant_name}</strong>. Original record is in USD and is not a verified INR contribution or proof of planting.
               </div>
             )}
           </div>
