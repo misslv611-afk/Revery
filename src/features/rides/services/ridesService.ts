@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabase } from '../../../lib/supabase';
 import { DEMO_PERSONAS } from '../../../contexts/AuthContext';
+import { awardRideCompletionRewards } from '../../sustainability/sustainabilityService';
 import type {
   CompatibilityResult,
   Coordinates,
@@ -361,6 +362,14 @@ export async function publishRide(input: CreateRideInput): Promise<RideRecord> {
   return data as RideRecord;
 }
 
+function isRpcMissing(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === 'PGRST202' ||
+    Boolean(error.message?.includes('Could not find the function'))
+  );
+}
+
 export async function requestRideBooking(input: RequestRideInput): Promise<RideRequestRecord> {
   if (!isSupabaseConfigured || !supabase) {
     const store = loadPreviewStore();
@@ -383,8 +392,56 @@ export async function requestRideBooking(input: RequestRideInput): Promise<RideR
     p_message: input.message ?? null,
   });
 
-  if (error) throw new Error(error.message);
-  return data as RideRequestRecord;
+  if (!error) return data as RideRequestRecord;
+  if (!isRpcMissing(error)) throw new Error(error.message);
+
+  // Direct table fallback if RPCs haven't been deployed yet
+  const { data: ride, error: rideErr } = await supabase
+    .from('rides')
+    .select('*')
+    .eq('id', input.rideId)
+    .single();
+  if (rideErr || !ride) throw new Error(rideErr?.message || 'Ride not found.');
+  if (ride.driver_id === input.passengerId) {
+    throw new Error('You cannot request a seat on your own offered ride.');
+  }
+  if (ride.status !== 'open' || ride.available_seats < input.seatsRequested) {
+    throw new Error('Ride does not have enough open seats.');
+  }
+
+  const { data: existing } = await supabase
+    .from('ride_requests')
+    .select('id')
+    .eq('ride_id', input.rideId)
+    .eq('passenger_id', input.passengerId)
+    .in('status', ['pending', 'accepted'])
+    .maybeSingle();
+  if (existing) {
+    throw new Error('You already have an active request for this ride.');
+  }
+
+  const { data: inserted, error: insErr } = await supabase
+    .from('ride_requests')
+    .insert({
+      ride_id: input.rideId,
+      passenger_id: input.passengerId,
+      seats_requested: input.seatsRequested,
+      pickup_label: input.pickupLabel ?? null,
+      pickup_lat: input.pickupLat ?? null,
+      pickup_lng: input.pickupLng ?? null,
+      destination_label: input.destinationLabel ?? null,
+      destination_lat: input.destinationLat ?? null,
+      destination_lng: input.destinationLng ?? null,
+      compatibility_score: input.compatibility?.totalScore ?? null,
+      compatibility_breakdown: input.compatibility ?? null,
+      message: input.message ?? null,
+      status: 'pending',
+    })
+    .select('*')
+    .single();
+
+  if (insErr) throw new Error(insErr.message);
+  return inserted as RideRequestRecord;
 }
 
 export async function respondToRideRequest(
@@ -403,7 +460,41 @@ export async function respondToRideRequest(
     p_request_id: requestId,
     p_decision: decision,
   });
-  if (error) throw new Error(error.message);
+  if (!error) return;
+  if (!isRpcMissing(error)) throw new Error(error.message);
+
+  const { data: reqRow, error: reqErr } = await supabase
+    .from('ride_requests')
+    .select('*')
+    .eq('id', requestId)
+    .single();
+  if (reqErr || !reqRow) throw new Error(reqErr?.message || 'Request not found.');
+
+  if (decision === 'accepted') {
+    const { data: rideRow, error: rideErr } = await supabase
+      .from('rides')
+      .select('*')
+      .eq('id', reqRow.ride_id)
+      .single();
+    if (rideErr || !rideRow) throw new Error(rideErr?.message || 'Ride not found.');
+    if (rideRow.available_seats < reqRow.seats_requested) {
+      throw new Error('Not enough available seats.');
+    }
+    const nextSeats = rideRow.available_seats - reqRow.seats_requested;
+    await supabase
+      .from('rides')
+      .update({
+        available_seats: nextSeats,
+        status: nextSeats === 0 ? 'full' : rideRow.status,
+      })
+      .eq('id', rideRow.id);
+  }
+
+  const { error: updErr } = await supabase
+    .from('ride_requests')
+    .update({ status: decision })
+    .eq('id', requestId);
+  if (updErr) throw new Error(updErr.message);
 }
 
 export async function cancelRideRequest(requestId: string, passengerId: string): Promise<void> {
@@ -417,7 +508,36 @@ export async function cancelRideRequest(requestId: string, passengerId: string):
   const { error } = await supabase.rpc('cancel_ride_request', {
     p_request_id: requestId,
   });
-  if (error) throw new Error(error.message);
+  if (!error) return;
+  if (!isRpcMissing(error)) throw new Error(error.message);
+
+  const { data: reqRow } = await supabase
+    .from('ride_requests')
+    .select('*')
+    .eq('id', requestId)
+    .single();
+  if (reqRow?.status === 'accepted') {
+    const { data: rideRow } = await supabase
+      .from('rides')
+      .select('*')
+      .eq('id', reqRow.ride_id)
+      .single();
+    if (rideRow) {
+      const restored = Math.min(rideRow.total_seats, rideRow.available_seats + reqRow.seats_requested);
+      await supabase
+        .from('rides')
+        .update({
+          available_seats: restored,
+          status: rideRow.status === 'full' && restored > 0 ? 'open' : rideRow.status,
+        })
+        .eq('id', rideRow.id);
+    }
+  }
+  const { error: updErr } = await supabase
+    .from('ride_requests')
+    .update({ status: 'cancelled' })
+    .eq('id', requestId);
+  if (updErr) throw new Error(updErr.message);
 }
 
 export async function cancelOfferedRide(rideId: string, driverId: string): Promise<void> {
@@ -431,7 +551,19 @@ export async function cancelOfferedRide(rideId: string, driverId: string): Promi
   const { error } = await supabase.rpc('cancel_offered_ride', {
     p_ride_id: rideId,
   });
-  if (error) throw new Error(error.message);
+  if (!error) return;
+  if (!isRpcMissing(error)) throw new Error(error.message);
+
+  await supabase
+    .from('ride_requests')
+    .update({ status: 'cancelled' })
+    .eq('ride_id', rideId)
+    .in('status', ['pending', 'accepted']);
+  const { error: updErr } = await supabase
+    .from('rides')
+    .update({ status: 'cancelled', available_seats: 0 })
+    .eq('id', rideId);
+  if (updErr) throw new Error(updErr.message);
 }
 
 export async function completeOfferedRide(rideId: string, driverId: string): Promise<void> {
@@ -439,13 +571,59 @@ export async function completeOfferedRide(rideId: string, driverId: string): Pro
     const store = loadPreviewStore();
     const nextStore = applyPreviewCompleteRide(store, rideId, driverId);
     savePreviewStore(nextStore);
+
+    const completedRide = nextStore.rides.find((r) => r.id === rideId);
+    const completedPax = nextStore.requests
+      .filter((req) => req.ride_id === rideId && req.status === 'completed')
+      .map((req) => req.passenger_id);
+    const paxSeats = nextStore.requests
+      .filter((req) => req.ride_id === rideId && req.status === 'completed')
+      .reduce((acc, req) => acc + req.seats_requested, 0);
+
+    await awardRideCompletionRewards({
+      rideId,
+      driverId,
+      passengerIds: completedPax,
+      distanceMeters: completedRide?.distance_meters ?? 5000,
+      vehicleType: 'ev',
+      passengerCount: Math.max(1, paxSeats),
+    });
     return;
   }
 
   const { error } = await supabase.rpc('complete_offered_ride', {
     p_ride_id: rideId,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (!isRpcMissing(error)) throw new Error(error.message);
+    await supabase
+      .from('ride_requests')
+      .update({ status: 'completed' })
+      .eq('ride_id', rideId)
+      .eq('status', 'accepted');
+    await supabase
+      .from('ride_requests')
+      .update({ status: 'cancelled' })
+      .eq('ride_id', rideId)
+      .eq('status', 'pending');
+    const { error: updErr } = await supabase
+      .from('rides')
+      .update({ status: 'completed' })
+      .eq('id', rideId);
+    if (updErr) throw new Error(updErr.message);
+  }
+
+  try {
+    await awardRideCompletionRewards({
+      rideId,
+      driverId,
+      passengerIds: [],
+      distanceMeters: null,
+      passengerCount: 1,
+    });
+  } catch {
+    // Non-fatal if Member 3 wallet RPC isn't deployed yet
+  }
 }
 
 export async function fetchUserRidesAndRequests(userId: string): Promise<{
