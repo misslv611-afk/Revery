@@ -460,7 +460,7 @@ export async function getVouchersAndRedemptions(userId: string): Promise<{
   };
 }
 
-export async function redeemVoucher(userId: string, voucherId: string): Promise<VoucherRedemption> {
+export async function redeemVoucher(_userId: string, voucherId: string): Promise<VoucherRedemption> {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error('Commercial voucher redemption is not connected yet. No coins were deducted and no voucher code was created.');
   }
@@ -813,7 +813,7 @@ export async function inviteEcosystemBattle(userId: string, opponentId: string) 
   return data;
 }
 
-export async function respondEcosystemBattle(userId: string, battleId: string, accept: boolean) {
+export async function respondEcosystemBattle(_userId: string, battleId: string, accept: boolean) {
   if (!isSupabaseConfigured || !supabase) throw new Error('Connect Supabase and apply migration 004 to respond to grove battles.');
   const { data, error } = await supabase.rpc('respond_ecosystem_battle', { p_battle_id: battleId, p_accept: accept });
   if (error) throw new Error(error.message);

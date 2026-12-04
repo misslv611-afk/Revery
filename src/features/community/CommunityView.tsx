@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { AvatarMesh } from '../avatar/components/AvatarScene3D';
 import { EcosystemIsland3D } from '../ecosystem/components/EcosystemIsland3D';
+import { FriendHangout } from './FriendHangout';
 import {
   AlertCircle,
   Check,
@@ -71,6 +72,7 @@ export function CommunityView() {
   const [groveBattles, setGroveBattles] = useState<EcosystemBattle[]>([]);
   const [groveScores, setGroveScores] = useState<Record<string, number>>({});
   const [viewingGrove, setViewingGrove] = useState<{ name: string; island_theme: string; items: PlacedEcosystemItem[] } | null>(null);
+  const [hangingOutWith, setHangingOutWith] = useState<{ id: string; name: string; loadout?: typeof DEFAULT_AVATAR_LOADOUT } | null>(null);
   const [myCo2, setMyCo2] = useState<number>(0);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
@@ -375,7 +377,8 @@ export function CommunityView() {
                           <div className="mt-1 font-semibold text-emerald-300">{(f.other_user?.total_co2_saved_kg ?? 0).toFixed(1)} kg CO₂ saved</div>
                         </div>
                       </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="mt-3 grid grid-cols-3 gap-2">
+                        <button type="button" disabled={!f.other_user?.id} onClick={() => setHangingOutWith({ id: f.other_user?.id || '', name: f.other_user?.full_name || 'Friend', loadout: f.other_user?.avatar_loadout })} className="rounded-xl border border-fuchsia-300/25 bg-fuchsia-400/10 px-2 py-2 font-bold text-fuchsia-100 hover:bg-fuchsia-400/20 disabled:opacity-50">Hang out</button>
                         <button type="button" onClick={() => handleVisitGrove(f.other_user?.id || '', f.other_user?.full_name || 'Friend')} className="rounded-xl border border-sky-300/25 bg-sky-400/10 px-2 py-2 font-bold text-sky-100 hover:bg-sky-400/20">Visit Grove</button>
                         <button type="button" disabled={busyId === `grove-${f.other_user?.id}`} onClick={() => handleGroveInvite(f.other_user?.id || '', f.other_user?.full_name || 'friend')} className="rounded-xl border border-emerald-300/25 bg-emerald-400/10 px-2 py-2 font-bold text-emerald-100 hover:bg-emerald-400/20 disabled:opacity-50">Grove Duel</button>
                       </div>
@@ -391,7 +394,7 @@ export function CommunityView() {
                 const incoming = battle.opponent_id === activeUserId && battle.status === 'pending';
                 const otherId = battle.challenger_id === activeUserId ? battle.opponent_id : battle.challenger_id;
                 const otherName = acceptedFriends.find((f) => f.other_user?.id === otherId)?.other_user?.full_name || 'Friend';
-                return <div key={battle.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-slate-900/70 p-3 text-xs"><div><strong className="text-white">{incoming ? `${otherName} challenged your grove` : `Grove Duel with ${otherName}`}</strong><div className="mt-1 text-slate-400">Grove species: {groveScores[activeUserId] ?? 0} / {groveScores[otherId] ?? 0} · goal {battle.target_species} · ends {new Date(battle.ends_at).toLocaleDateString()}</div></div>{incoming ? <div className="flex gap-2"><button onClick={() => handleGroveResponse(battle.id,false)} className="rounded-lg border border-rose-400/30 px-3 py-1.5 text-rose-200">Decline</button><button onClick={() => handleGroveResponse(battle.id,true)} className="rounded-lg bg-emerald-400 px-3 py-1.5 font-bold text-slate-950">Accept</button></div> : <span className="rounded-full bg-emerald-400/10 px-3 py-1 font-bold capitalize text-emerald-200">{battle.status}</span>}</div>;
+                return <div key={battle.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-slate-900/70 p-3 text-xs"><div><strong className="text-white">{incoming ? `${otherName} challenged your grove` : `Grove Duel with ${otherName}`}</strong><div className="mt-1 text-slate-400">Grove species: {(activeUserId ? groveScores[activeUserId] ?? 0 : 0)} / {groveScores[otherId] ?? 0} · goal {battle.target_species} · ends {new Date(battle.ends_at).toLocaleDateString()}</div></div>{incoming ? <div className="flex gap-2"><button onClick={() => handleGroveResponse(battle.id,false)} className="rounded-lg border border-rose-400/30 px-3 py-1.5 text-rose-200">Decline</button><button onClick={() => handleGroveResponse(battle.id,true)} className="rounded-lg bg-emerald-400 px-3 py-1.5 font-bold text-slate-950">Accept</button></div> : <span className="rounded-full bg-emerald-400/10 px-3 py-1 font-bold capitalize text-emerald-200">{battle.status}</span>}</div>;
               })}</div>}
             </Card>
 
@@ -537,6 +540,9 @@ export function CommunityView() {
             </Card>
           </div>
         </div>
+      )}
+      {hangingOutWith && activeUserId && (
+        <FriendHangout friendId={hangingOutWith.id} friendName={hangingOutWith.name} friendLoadout={hangingOutWith.loadout} myId={activeUserId} onClose={() => setHangingOutWith(null)} />
       )}
       {viewingGrove && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={`${viewingGrove.name}'s ecosystem`}>

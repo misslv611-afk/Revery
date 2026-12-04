@@ -22,6 +22,7 @@ export function useMobilityController() {
     setGpsState('requesting', 'Waiting for GPS permission', null)
 
     const loadNearbyWorld = async (reading) => {
+      if (!useGameStore.getState().worldFollowGps) return
       const origin = reading.coords
       if (
         lastWorldOrigin.current

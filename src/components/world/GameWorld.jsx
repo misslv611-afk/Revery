@@ -246,6 +246,7 @@ function JourneyVehicle({ routePoints, avatarLoadout }) {
   const journeyMode = useGameStore((state) => state.journeyMode)
   const gpsReading = useGameStore((state) => state.gpsReading)
   const worldOrigin = useGameStore((state) => state.worldOrigin)
+  const worldFollowGps = useGameStore((state) => state.worldFollowGps)
   const setJourneyProgress = useGameStore((state) => state.setJourneyProgress)
   const completeJourneyCheckpoint = useGameStore((state) => state.completeJourneyCheckpoint)
   const collectJourneyCoin = useGameStore((state) => state.collectJourneyCoin)
@@ -280,7 +281,7 @@ function JourneyVehicle({ routePoints, avatarLoadout }) {
   useFrame((_, delta) => {
     if (!journeyActive || routePoints.length < 2 || !ref.current) return
     if (journeyMode === 'live') {
-      if (!gpsReading || !worldOrigin) return
+      if (!gpsReading || !worldFollowGps || !worldOrigin) return
       const livePoint = geoToLocal(gpsReading.coords, worldOrigin)
       ref.current.position.set(livePoint.x, 0.12, livePoint.z)
       if (Number.isFinite(gpsReading.headingDeg)) {
@@ -633,12 +634,13 @@ function WorldScene({ osmData, avatarPosition, avatarHeading, avatarLoadout, rou
   const journeyMode = useGameStore((state) => state.journeyMode)
   const gpsReading = useGameStore((state) => state.gpsReading)
   const worldOrigin = useGameStore((state) => state.worldOrigin)
+  const worldFollowGps = useGameStore((state) => state.worldFollowGps)
   const cameraTarget = useMemo(() => {
     if (journeyStatus === 'completed' && routePoints.length > 1) {
       const last = routePoints[routePoints.length - 1]
       return [last.x, 0.8, last.z]
     }
-    if (journeyActive && journeyMode === 'live' && gpsReading && worldOrigin) {
+    if (journeyActive && journeyMode === 'live' && gpsReading && worldFollowGps && worldOrigin) {
       const live = geoToLocal(gpsReading.coords, worldOrigin)
       return [live.x, 0.8, live.z]
     }
@@ -648,7 +650,7 @@ function WorldScene({ osmData, avatarPosition, avatarHeading, avatarLoadout, rou
     const t = scaled - index
     const a = routePoints[index]; const b = routePoints[index + 1]
     return [THREE.MathUtils.lerp(a.x, b.x, t), 0.8, THREE.MathUtils.lerp(a.z, b.z, t)]
-  }, [journeyActive, journeyStatus, journeyMode, gpsReading, worldOrigin, journeyProgress, routePoints, avatarPosition])
+  }, [journeyActive, journeyStatus, journeyMode, gpsReading, worldFollowGps, worldOrigin, journeyProgress, routePoints, avatarPosition])
   useFrame((_, delta) => {
     if ((!journeyActive && journeyStatus !== 'completed') || routePoints.length < 2) return
     const target = new THREE.Vector3(cameraTarget[0], cameraTarget[1], cameraTarget[2])
@@ -738,12 +740,13 @@ function WorldScene({ osmData, avatarPosition, avatarHeading, avatarLoadout, rou
 export function GameWorld() {
   const osmData = useGameStore((state) => state.worldData)
   const worldOrigin = useGameStore((state) => state.worldOrigin)
+  const worldFollowGps = useGameStore((state) => state.worldFollowGps)
   const gpsReading = useGameStore((state) => state.gpsReading)
   const route = useGameStore((state) => state.route)
   const gpsStatus = useGameStore((state) => state.gpsStatus)
   const savedLoadout = useAvatarStore((state) => state.loadout)
   const avatarPosition = useMemo(() => {
-    if (!gpsReading || !worldOrigin) return [0.3, 0.15, 1.2]
+    if (!gpsReading || !worldFollowGps || !worldOrigin) return [0.3, 0.15, 1.2]
     const local = geoToLocal(gpsReading.coords, worldOrigin)
     // GPS fixes often drift into building footprints. Snap only very near a mapped road centreline.
     if (osmData?.roads?.length) {
@@ -763,7 +766,7 @@ export function GameWorld() {
       if (nearest && nearestDistance < 1.6) return [nearest.x, 0.22, nearest.z]
     }
     return [local.x, 0.16, local.z]
-  }, [gpsReading, worldOrigin, osmData])
+  }, [gpsReading, worldFollowGps, worldOrigin, osmData])
   const routePoints = useMemo(() => {
     if (!Array.isArray(route?.geometry?.coordinates) || !worldOrigin) return []
     return route.geometry.coordinates

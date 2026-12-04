@@ -53,19 +53,25 @@ export async function searchLocations(query, signal) {
     q: trimmed,
     format: 'jsonv2',
     addressdetails: '1',
-    limit: '6',
+    namedetails: '1',
+    limit: '8',
   })}`, { signal, headers: { Accept: 'application/json' } })
   if (!response.ok) throw new Error(`Location lookup failed (${response.status})`)
 
   const results = (await response.json())
     .map((row) => {
       const parts = row.display_name.split(',').map((part) => part.trim())
+      const address = row.address || {}
       return {
         id: String(row.place_id),
         label: parts.slice(0, 3).join(', '),
         detail: parts.slice(3).join(', '),
+        region: address.city || address.town || address.village || address.county || address.state || parts[0],
+        state: address.state || '',
+        country: address.country || parts[parts.length - 1] || '',
         lat: Number.parseFloat(row.lat),
         lng: Number.parseFloat(row.lon),
+        zoom: ({ country: 5, state: 7, county: 9, city: 12, town: 13, village: 14, suburb: 14, neighbourhood: 15, street: 16 })[row.addresstype] || 13,
       }
     })
     .filter(isValidCoordinate)
@@ -83,9 +89,11 @@ export async function reverseGeocode(coord, signal) {
     })}`, { signal, headers: { Accept: 'application/json' } })
     if (!response.ok) return null
     const data = await response.json()
-    return data.display_name
-      ? data.display_name.split(',').slice(0, 3).map((part) => part.trim()).join(', ')
-      : null
+    if (!data.display_name) return null
+    const address = data.address || {}
+    const region = address.city || address.town || address.village || address.county || address.state
+    return [region, address.state, address.country].filter((value, index, all) => value && all.indexOf(value) === index).join(', ')
+      || data.display_name.split(',').slice(0, 3).map((part) => part.trim()).join(', ')
   } catch {
     return null
   }

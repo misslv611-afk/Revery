@@ -11,6 +11,8 @@ export const useGameStore = create((set) => ({
   osmSummary: null,
   worldData: null,
   worldOrigin: null,
+  worldFollowGps: true,
+  selectedRegion: null,
   mapOpen: false,
   destination: null,
   route: null,
@@ -28,13 +30,15 @@ export const useGameStore = create((set) => ({
   setView: (activeView) => set({ activeView }),
   closeView: () => set({ activeView: 'explore' }),
   requestLocation: () =>
-    set({ gpsStatus: 'requesting', gpsError: null, trackingEnabled: true }),
+    set({ gpsStatus: 'requesting', gpsError: null, trackingEnabled: true, worldFollowGps: true }),
   stopLocation: () =>
     set({ gpsStatus: 'stopped', trackingEnabled: false }),
   setGpsState: (gpsStatus, locationLabel, gpsError = null, osmSummary = null) =>
     set({ gpsStatus, locationLabel, gpsError, osmSummary }),
   setGpsReading: (gpsReading) => set({ gpsReading }),
   setWorldData: (worldData, worldOrigin) => set({ worldData, worldOrigin }),
+  setWorldFollowGps: (worldFollowGps) => set({ worldFollowGps }),
+  setSelectedRegion: (selectedRegion) => set({ selectedRegion }),
   setMapOpen: (mapOpen) => set({ mapOpen }),
   setDestination: (destination) =>
     set({ destination, route: null, routeStatus: destination ? 'idle' : 'idle', routeError: null }),

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Backpack, BadgeCheck, Bike, CarFront, CircleUserRound, Coins, Compass, Footprints,
-  Gift, Leaf, LocateFixed, Map, MapPin, Medal, Sprout, Trees, X, Route,
+  Gift, Leaf, LocateFixed, Map, MapPin, Medal, Sprout, Trees, X, Route, Users,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import {
@@ -16,6 +16,7 @@ const navItems = [
   ['/rides/find', Bike, 'Book ride'],
   ['/rides/offer', CarFront, 'Offer ride'],
   ['/rides/my', Route, 'My ride'],
+  ['/community', Users, 'Community'],
   ['/ecosystem', Trees, 'Ecosystem'],
   ['/rewards', Gift, 'Rewards'],
   ['/profile', CircleUserRound, 'Profile'],

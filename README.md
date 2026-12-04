@@ -106,3 +106,19 @@ The Offer a Ride portal now includes a **Drive this offered route in Revery 3D**
 Five glowing coin pickups are rendered along the route. The vehicle journey collects each pickup once, updates the in-world preview coin count, and removes collected pickups from the scene. The same collection logic applies to demo and live-device-GPS journeys. These route pickups are **preview coins only** and do not credit the authenticated Revery wallet; wallet rewards require a trusted backend reward transaction.
 
 To use it: open **Offer a Ride**, choose pickup and destination, wait for the calculated road route, choose **Car** or **Bike**, then select **Launch car journey** or **Launch bike journey**. The trip is explicitly a simulation, not a real driver booking or remote driver GPS feed.
+
+## Multi-region real-world explorer
+
+The existing `MobilityMap` is MapLibre-based and now supports remote browsing without requiring GPS permission. It starts at the last explored region, the current GPS location, or a Bengaluru overview fallback; users can search OpenStreetMap places, pan globally, zoom from country/city to street level, and load the selected region into the existing 3D world. GPS tracking remains separate from remote map exploration so selecting another city does not move the player's avatar to an unrelated GPS coordinate or erase game progress.
+
+Geographic map tiles are streamed by MapLibre from the configurable `VITE_MAPLIBRE_STYLE_URL` style (default: OpenFreeMap Liberty, using OpenStreetMap data). Building extrusion, route overlays, map attribution, and layer visibility are attached to the active style. The selected map center is also used to request a small nearby OSM extract through the existing Overpass-based 3D world loader; the browser does not download a country's full road/building dataset. The OSM/Nominatim and public Overpass endpoints are community services with usage limits; production deployments should use suitable hosted providers or a rate-limited backend proxy and follow each provider's terms.
+
+The map labels the basemap as static geographic data. Live traffic is **not** fabricated: it remains unavailable unless `VITE_TRAFFIC_TILE_URL` points to a genuine traffic raster tile endpoint. For providers requiring credentials, configure a same-origin backend proxy URL instead of putting private API keys in any `VITE_*` variable. `VITE_TRAFFIC_ATTRIBUTION` and `VITE_TRAFFIC_UPDATED_AT` are optional provider attribution and provider-supplied update time. Without a provider, live traffic, incidents, closures, live transit feeds, and bike-share availability are explicitly reported as unavailable; transit/parking/POI information visible in the basemap is static OSM mapping data.
+
+## Friendships, avatar meetups and direct chat
+
+The Community portal now includes a **Hang out** action on each accepted-friend card. It opens a shared social-space scene showing both saved 3D avatar loadouts. Friends can trigger synchronized Wave, Celebrate, Walk and Relax animations, and use the direct-message panel.
+
+For persistent one-to-one chat, apply `supabase/migrations/20261205000100_revery_friend_chat.sql` to the same Supabase project used by Revery. The migration creates `friend_messages`, indexes conversation lookups, and enables row-level security so only the two participants can read a conversation and only accepted friends can send messages. The client refreshes the open conversation every five seconds. In Preview Mode, avatar emotes remain interactive, but messages are not delivered or persisted; connect Supabase and apply the migration to enable real chat between accounts.
+
+Friend chat requires the existing `friendships` table with `requester_id`, `addressee_id`, and `status` columns, matching the `002_member3_full_platform.sql` schema used by the current community service.
