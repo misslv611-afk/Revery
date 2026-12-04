@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
-  Backpack, BadgeCheck, CircleUserRound, Coins, Compass, Footprints,
-  Gift, Leaf, LocateFixed, Map, MapPin, Medal, MessageCircleMore, Sprout, Trees, Trophy, X,
+  Backpack, BadgeCheck, Bike, CarFront, CircleUserRound, Coins, Compass, Footprints,
+  Gift, Leaf, LocateFixed, Map, MapPin, Medal, Sprout, Trees, X, Route,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import {
@@ -10,14 +10,14 @@ import {
   getWalletAndTransactions,
 } from '../../features/sustainability/sustainabilityService'
 import { useGameStore } from '../../store/gameStore'
-import { createRide, completeRide } from '../../features/sustainability/api'
-import { awardPreviewWalkingSession } from '../../features/sustainability/sustainabilityService'
 
 const navItems = [
   ['/world', Compass, 'Explore'],
-  ['/ecosystem', Trees, 'My Forest'],
-  ['/rewards', Trophy, 'Missions'],
-  ['/community', MessageCircleMore, 'Community'],
+  ['/rides/find', Bike, 'Book ride'],
+  ['/rides/offer', CarFront, 'Offer ride'],
+  ['/rides/my', Route, 'My ride'],
+  ['/ecosystem', Trees, 'Ecosystem'],
+  ['/rewards', Gift, 'Rewards'],
   ['/profile', CircleUserRound, 'Profile'],
 ]
 
@@ -36,89 +36,7 @@ export function GameHUD() {
   const [stats, setStats] = useState({ rides: 0, co2_kg: 0 })
   const [achievements, setAchievements] = useState([])
   const [unlockedIds, setUnlockedIds] = useState([])
-  const [walkSession, setWalkSession] = useState(null)
-  const [walkDistanceMeters, setWalkDistanceMeters] = useState(0)
-  const [walkBusy, setWalkBusy] = useState(false)
-  const [walkNotice, setWalkNotice] = useState('')
   const locating = gpsStatus === 'requesting' || gpsStatus === 'loading-map'
-
-  useEffect(() => {
-    if (!walkSession || !gpsReading) return
-    const current = gpsReading.coords
-    const previous = walkSession.lastCoords
-    if (!previous || gpsReading.accuracyMeters > 35) {
-      setWalkSession((session) => session ? { ...session, lastCoords: current } : session)
-      return
-    }
-    const toRad = (value) => (value * Math.PI) / 180
-    const dLat = toRad(current.lat - previous.lat)
-    const dLng = toRad(current.lng - previous.lng)
-    const a = Math.sin(dLat / 2) ** 2
-      + Math.cos(toRad(previous.lat)) * Math.cos(toRad(current.lat)) * Math.sin(dLng / 2) ** 2
-    const delta = 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-    setWalkSession((session) => session ? { ...session, lastCoords: current } : session)
-    if (delta >= 2 && delta <= 60) setWalkDistanceMeters((distance) => distance + delta)
-  }, [gpsReading, walkSession?.id])
-
-  const startWalk = async () => {
-    if (!activeUserId) return
-    if (!gpsReading) {
-      setWalkNotice('Enable GPS first, then start your walk.')
-      requestLocation()
-      return
-    }
-    setWalkBusy(true)
-    setWalkNotice('')
-    try {
-      const id = crypto.randomUUID()
-      setWalkDistanceMeters(0)
-      setWalkSession({ id, rideId: null, startedAt: new Date().toISOString(), lastCoords: gpsReading.coords })
-      setWalkNotice('Walk tracking started. Keep Revery open while exploring.')
-    } catch (error) {
-      setWalkNotice(error instanceof Error ? error.message : 'Could not start walk tracking.')
-    } finally {
-      setWalkBusy(false)
-    }
-  }
-
-  const finishWalk = async () => {
-    if (!walkSession || !activeUserId) return
-    setWalkBusy(true)
-    try {
-      const distanceKm = walkDistanceMeters / 1000
-      if (distanceKm < 0.05) {
-        setWalkNotice('Walk ended. At least 50 m of accurate GPS movement is needed to qualify for a reward.')
-        setWalkSession(null)
-        return
-      }
-      if (isSupabaseConfigured) {
-        let rideId = walkSession.rideId
-        if (!rideId) {
-          const ride = await createRide({
-            title: 'Revery exploration walk',
-            travelMode: 'walking',
-            startedAt: walkSession.startedAt,
-          })
-          rideId = ride.id
-          setWalkSession((session) => session ? { ...session, rideId } : session)
-        }
-        await completeRide({ rideId, distanceKm, travelMode: 'walking', missionCompleted: true })
-        setWalkNotice(`Walk complete · ${distanceKm.toFixed(2)} km recorded. Your live wallet has been updated.`)
-      } else {
-        const result = await awardPreviewWalkingSession(activeUserId, walkSession.id, distanceKm)
-        setWalkNotice(`Walk complete · +${result.coinsAwarded} preview RC · ${result.co2SavedKg.toFixed(2)} kg estimated CO₂ avoided.`)
-      }
-      const refreshed = await getWalletAndTransactions(activeUserId)
-      setWallet(refreshed.wallet)
-      setTransactions(refreshed.transactions)
-      setStats(refreshed.stats)
-      setWalkSession(null)
-    } catch (error) {
-      setWalkNotice(error instanceof Error ? error.message : 'Could not complete this walk. Your session is still active; retry finish.')
-    } finally {
-      setWalkBusy(false)
-    }
-  }
 
   useEffect(() => {
     if (!activeUserId) return undefined
@@ -183,7 +101,7 @@ export function GameHUD() {
             <Coins size={15} />
             {wallet?.balance ?? '—'} {isSupabaseConfigured ? 'RC' : 'Preview RC'}
           </button>
-          <button className="stat-chip glass-panel" onClick={() => navigate('/ecosystem')}>
+          <button className="stat-chip glass-panel ecosystem-shortcut" onClick={() => navigate('/ecosystem')}>
             <Leaf size={15} /> Ecosystem
           </button>
           <button className="avatar-chip" onClick={() => navigate('/avatar')} aria-label="Customise avatar">
@@ -220,18 +138,11 @@ export function GameHUD() {
           </div>
           <button
             className={`gps-button ${trackingEnabled ? 'tracking' : ''}`}
-            disabled={locating || Boolean(walkSession)}
+            disabled={locating}
             onClick={trackingEnabled ? stopLocation : requestLocation}
           >
             {locating ? 'Locating…' : <><LocateFixed size={11} /> {trackingEnabled ? 'Stop' : 'GPS'}</>}
           </button>
-        </div>
-        <div className="walk-session-control">
-          <button type="button" className="context-action" disabled={walkBusy || (walkSession && !gpsReading)} onClick={walkSession ? finishWalk : startWalk}>
-            <Footprints size={14} />
-            {walkBusy ? 'Saving…' : walkSession ? `Finish walk · ${(walkDistanceMeters / 1000).toFixed(2)} km` : 'Start a rewarded walk'}
-          </button>
-          {walkNotice && <small className="walk-notice" aria-live="polite">{walkNotice}</small>}
         </div>
       </aside>
 
@@ -302,6 +213,7 @@ export function GameHUD() {
           <button className="tool-button" onClick={() => navigate('/rewards')} aria-label="Open achievements">
             <Medal size={18} />
           </button>
+          <button className="tool-button" onClick={() => navigate('/activities')} aria-label="Open activities"><Footprints size={18} /></button>
           <button className="tool-button" onClick={() => navigate('/dashboard')} aria-label="Open impact dashboard">
             <BadgeCheck size={18} />
           </button>

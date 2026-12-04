@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Calendar,
+  Bike,
+  CarFront,
+  Coins,
+  Navigation,
+  Play,
   Check,
   CheckCircle2,
   Clock,
@@ -13,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
 import { LivingMap3D } from '../../map/components/LivingMap3D';
+import { fetchNearbyWorld } from '../../../services/osmWorld';
+import { useGameStore } from '../../../store/gameStore';
 import { reverseGeocode } from '../../map/services/geocodingService';
 import { fetchRoadRoute } from '../../map/services/routingService';
 import { LocationAutocompleteInput } from '../components/LocationAutocompleteInput';
@@ -41,6 +49,9 @@ function defaultDate(): string {
 
 export function OfferRidePage() {
   const { activeUserId, isSupabaseConfigured } = useAuth();
+  const navigate = useNavigate();
+  const [vehicleType, setVehicleType] = useState<'car' | 'bike'>('car');
+  const [launchingWorld, setLaunchingWorld] = useState(false);
 
   const [pickup, setPickup] = useState<PlaceLocation | null>(null);
   const [destination, setDestination] = useState<PlaceLocation | null>(null);
@@ -115,6 +126,34 @@ export function OfferRidePage() {
 
     return () => controller.abort();
   }, [pickup, destination]);
+
+  const launchOfferedRouteInWorld = async () => {
+    if (!pickup || !destination || !routeResult) {
+      setBanner({ type: 'error', text: 'Choose a pickup and destination and wait for the road route before launching.' });
+      return;
+    }
+    setLaunchingWorld(true);
+    setBanner(null);
+    try {
+      // Load real OSM surroundings around the route origin. If Overpass is unavailable,
+      // the 3D world keeps its clearly-labelled demonstration environment.
+      let nearbyWorld = null;
+      try {
+        nearbyWorld = await fetchNearbyWorld(pickup.lat, pickup.lng);
+      } catch (error) {
+        console.warn('[Revery] Nearby OSM world unavailable; using the existing world fallback.', error);
+      }
+      const game = useGameStore.getState();
+      game.setWorldData(nearbyWorld, { lat: pickup.lat, lng: pickup.lng });
+      game.setRouteState('ready', routeResult);
+      game.startJourney(vehicleType, 'demo');
+      navigate('/');
+    } catch (error) {
+      setBanner({ type: 'error', text: error instanceof Error ? error.message : 'Could not launch the offered route in the 3D world.' });
+    } finally {
+      setLaunchingWorld(false);
+    }
+  };
 
   const handleMapPick = async (coords: Coordinates) => {
     const mode = pickingMode;
@@ -373,6 +412,28 @@ export function OfferRidePage() {
                 Select pickup and destination to preview road distance &amp; duration.
               </p>
             )}
+          </div>
+
+          {/* Launch the published offer as a connected 3D driver journey */}
+          <div className="rounded-xl border border-emerald-400/25 bg-emerald-400/5 p-3.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-emerald-200">
+              <Navigation className="h-4 w-4" /> Drive this offered route in Revery 3D
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
+              Preview your vehicle travelling along the calculated road route. The trip is a simulation, not a live driver feed or confirmed passenger booking.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setVehicleType('car')} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs ${vehicleType === 'car' ? 'border-emerald-300 bg-emerald-300/15 text-emerald-100' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>
+                <CarFront className="h-4 w-4" /> Car
+              </button>
+              <button type="button" onClick={() => setVehicleType('bike')} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs ${vehicleType === 'bike' ? 'border-emerald-300 bg-emerald-300/15 text-emerald-100' : 'border-slate-700 bg-slate-900 text-slate-300'}`}>
+                <Bike className="h-4 w-4" /> Bike
+              </button>
+            </div>
+            <button type="button" onClick={launchOfferedRouteInWorld} disabled={!routeResult || routeLoading || launchingWorld} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-300 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-40">
+              <Play className="h-4 w-4" /> {launchingWorld ? 'Preparing 3D world…' : `Launch ${vehicleType === 'car' ? 'car' : 'bike'} journey`}
+            </button>
+            <div className="mt-2 flex items-center gap-1.5 text-[10px] text-amber-200/90"><Coins className="h-3.5 w-3.5" /> Collect 5 glowing route coins during the journey (preview only; not credited to your wallet).</div>
           </div>
 
           {/* Optional Preferences */}

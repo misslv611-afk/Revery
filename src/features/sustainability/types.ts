@@ -69,6 +69,10 @@ export interface UserAchievement {
   unlocked_at: string;
 }
 
+export interface EcosystemBattle {
+  id: string; challenger_id: string; opponent_id: string; status: 'pending' | 'active' | 'declined' | 'completed'; challenge_type: 'biodiversity' | 'garden_care'; target_species: number; created_at: string; ends_at: string;
+}
+
 export interface FriendshipRecord {
   id: string;
   requester_id: string;
@@ -81,6 +85,7 @@ export interface FriendshipRecord {
     university_email?: string | null;
     total_co2_saved_kg?: number;
     completed_rides_count?: number;
+    avatar_loadout?: { gender: 'female' | 'male'; skin_tone: string; hairstyle: string; hair_color: string; outfit: string; outfit_color: string; shoes: string; accessory: string; animation: string };
   };
 }
 
@@ -110,7 +115,7 @@ export interface CommunityChallenge {
 export interface PlantCatalogItem {
   id: string;
   name: string;
-  category: 'tree' | 'flower' | 'bush' | 'pond' | 'path' | 'decoration' | 'special';
+  category: 'tree' | 'flower' | 'bush' | 'shrub' | 'grass' | 'pond' | 'path' | 'decoration' | 'special';
   coin_cost: number;
   real_price_usd: number;
   contribution_percent: number;

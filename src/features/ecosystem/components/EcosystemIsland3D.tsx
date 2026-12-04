@@ -207,6 +207,32 @@ function EcosystemAssetMesh({
         </group>
       )}
 
+
+      {(item.modelKey === 'tree_flame' || item.modelKey === 'tree_jacaranda') && (
+        <group>
+          <mesh position={[0, 0.55, 0]} castShadow><cylinderGeometry args={[0.11, 0.16, 1.1, 9]} /><meshStandardMaterial color="#70452c" /></mesh>
+          {[[0,1.22,0,0.64],[-0.38,1.05,0.12,0.42],[0.35,1.08,-0.12,0.45],[0.05,1.48,-0.18,0.4]].map(([x,y,z,r],i)=>(
+            <mesh key={i} position={[x,y,z]} castShadow><icosahedronGeometry args={[r,1]} /><meshStandardMaterial color={item.modelKey === 'tree_flame' ? ['#f97316','#fb923c','#ea580c'][i%3] : ['#a78bfa','#c4b5fd','#8b5cf6'][i%3]} flatShading /></mesh>
+          ))}
+        </group>
+      )}
+      {(item.modelKey === 'shrub_hibiscus' || item.modelKey === 'shrub_bougainvillea') && (
+        <group>
+          {[-0.28,0,0.28].map((x,i)=>(
+            <group key={i} position={[x,0, i%2 ? 0.12 : -0.12]}>
+              <mesh position={[0,0.24,0]} castShadow><icosahedronGeometry args={[0.32,1]} /><meshStandardMaterial color={item.modelKey === 'shrub_hibiscus' ? '#23834b' : '#2f9852'} flatShading /></mesh>
+              <mesh position={[0.08,0.48,0.02]}><dodecahedronGeometry args={[0.12,0]} /><meshStandardMaterial color={item.modelKey === 'shrub_hibiscus' ? '#ef4444' : '#f472b6'} emissive={item.modelKey === 'shrub_bougainvillea' ? '#be185d' : '#991b1b'} emissiveIntensity={0.25} /></mesh>
+            </group>
+          ))}
+        </group>
+      )}
+      {item.modelKey === 'flower_bluebell' && (
+        <group>{Array.from({length:7},(_,i)=>{const a=i*Math.PI*2/7;const x=Math.cos(a)*0.28;const z=Math.sin(a)*0.28;return <group key={i} position={[x,0,z]}><mesh position={[0,0.2,0]}><cylinderGeometry args={[0.018,0.025,0.4,5]} /><meshStandardMaterial color="#27834b" /></mesh><mesh position={[0,0.42,0]}><coneGeometry args={[0.1,0.2,6]} /><meshStandardMaterial color="#60a5fa" /></mesh></group>})}</group>
+      )}
+      {(item.modelKey === 'grass_meadow' || item.modelKey === 'grass_pampas') && (
+        <group>{Array.from({length:9},(_,i)=>{const a=i*2.4;const radius=0.08+(i%3)*0.1;return <mesh key={i} position={[Math.cos(a)*radius,0.22+(i%3)*0.05,Math.sin(a)*radius]} rotation={[0,0,(i%2?1:-1)*0.24]}><coneGeometry args={[item.modelKey === 'grass_pampas' ? 0.055 : 0.035,item.modelKey === 'grass_pampas' ? 0.72 : 0.42,5]} /><meshStandardMaterial color={item.modelKey === 'grass_pampas' ? '#d6c49a' : '#65a30d'} /></mesh>})}</group>
+      )}
+
       {item.modelKey === 'pond_koi' && <KoiPondMesh />}
 
       {item.modelKey === 'path_stones' && (

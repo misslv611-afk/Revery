@@ -47,6 +47,14 @@ export function AvatarMesh({ loadout }: { loadout: AvatarLoadout }) {
       rightLegRef.current.rotation.x = -stride * 0.55;
       leftArmRef.current.rotation.x = -stride * 0.45;
       rightArmRef.current.rotation.x = stride * 0.45;
+    } else if (anim === 'ride') {
+      // Seated driving/cycling pose: thighs angle forward and hands reach the controls.
+      rootRef.current.position.y = -0.035 + Math.sin(t * 2.4) * 0.012;
+      leftLegRef.current.rotation.x = -0.92;
+      rightLegRef.current.rotation.x = -0.92;
+      leftArmRef.current.rotation.x = -0.72;
+      rightArmRef.current.rotation.x = -0.72;
+      headRef.current.rotation.x = -0.035;
     } else if (anim === 'wave') {
       rootRef.current.position.y = Math.sin(t * 2.2) * 0.02;
       rightArmRef.current.rotation.z = -2.35;

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
-  AlertTriangle, Crosshair, LoaderCircle, MapPin, Navigation, Search, Square, X,
+  AlertTriangle, Bike, CarFront, Crosshair, LoaderCircle, MapPin, Navigation, Search, Square, X,
 } from 'lucide-react'
-import { fetchRoadRoute, loadMapLibre, reverseGeocode, searchLocations } from '../../services/mobility'
+import { distanceMeters, fetchRoadRoute, loadMapLibre, reverseGeocode, searchLocations } from '../../services/mobility'
 import { useGameStore } from '../../store/gameStore'
 
 const MAP_STYLE = import.meta.env.VITE_MAPLIBRE_STYLE_URL
@@ -23,6 +23,7 @@ export function MobilityMap() {
     mapOpen, setMapOpen, gpsReading, gpsStatus, gpsError, trackingEnabled,
     requestLocation, stopLocation, destination, setDestination,
     route, routeStatus, routeError, setRouteState,
+    journeyActive, journeyProgress, journeyCoins, journeyVehicleType, journeyStatus, journeyCheckpoints, startJourney, stopJourney, setJourneyVehicleType,
   } = useGameStore()
   const containerRef = useRef(null)
   const mapRef = useRef(null)
@@ -33,6 +34,12 @@ export function MobilityMap() {
   const [searching, setSearching] = useState(false)
   const [mapError, setMapError] = useState(null)
   const hasGps = Boolean(gpsReading)
+  const routeStart = route?.geometry?.coordinates?.[0]
+  const gpsAtRouteStart = Boolean(
+    gpsReading
+      && routeStart
+      && distanceMeters(gpsReading.coords, { lat: routeStart[1], lng: routeStart[0] }) <= 100
+  )
 
   const chooseDestination = useCallback(async (place) => {
     const currentReading = useGameStore.getState().gpsReading
@@ -194,7 +201,7 @@ export function MobilityMap() {
       } finally {
         setSearching(false)
       }
-    }, 1000)
+    }, 350)
     return () => {
       controller.abort()
       window.clearTimeout(timer)
@@ -278,13 +285,56 @@ export function MobilityMap() {
                   <button className="map-utility danger" onClick={stopLocation}><Square size={13} /> Stop</button>
                 )}
               </div>
-              {routeStatus === 'loading' && <div className="route-banner"><LoaderCircle className="spin" size={14} /> Finding a real pedestrian route…</div>}
+              {routeStatus === 'loading' && <div className="route-banner"><LoaderCircle className="spin" size={14} /> Calculating an OSRM road route…</div>}
               {routeError && <div className="mobility-error"><AlertTriangle size={14} /> {routeError}</div>}
               {route && (
                 <div className="route-banner ready">
                   <Navigation size={15} />
                   <strong>{formatDistance(route.distanceMeters)}</strong>
                   <span>{formatDuration(route.durationSeconds)} · {route.provider}</span>
+                </div>
+              )}
+              {route && (
+                <div className="journey-preview-card">
+                  <div><strong>3D journey preview</strong><small>Preview the vehicle animation along this real road route. This is a visual simulation, not a confirmed ride or live GPS trip; preview coins never enter your wallet.</small></div>
+                  <div className="journey-vehicle-picker" aria-label="Choose journey vehicle">
+                    <button className={journeyVehicleType === 'car' ? 'selected' : ''} onClick={() => setJourneyVehicleType('car')} disabled={journeyActive}><CarFront size={14} /> Car</button>
+                    <button className={journeyVehicleType === 'bike' ? 'selected' : ''} onClick={() => setJourneyVehicleType('bike')} disabled={journeyActive}><Bike size={14} /> Bike</button>
+                  </div>
+                  {journeyActive ? (
+                    <button className="primary-action" onClick={stopJourney}><Square size={14} /> Stop journey</button>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button className="primary-action" onClick={() => startJourney(journeyVehicleType, 'demo')}><Navigation size={14} /> Animate demo ride</button>
+                      <button
+                        className="primary-action"
+                        disabled={!trackingEnabled || !gpsAtRouteStart}
+                        onClick={() => startJourney(journeyVehicleType, 'live')}
+                        title={!trackingEnabled ? 'Enable GPS tracking first' : !gpsAtRouteStart ? 'Move within 100 m of the route start to begin live tracking' : 'Vehicle position will follow your device GPS'}
+                      >
+                        <Crosshair size={14} /> Follow live GPS
+                      </button>
+                    </div>
+                  )}
+                  {!journeyActive && (
+                    <small className="journey-coin-note">
+                      Live mode moves the 3D vehicle from your device GPS; it is not a remote driver feed.
+                      {!trackingEnabled ? ' Enable GPS to use it.' : !gpsAtRouteStart ? ' Be within 100 m of the route start.' : ''}
+                    </small>
+                  )}
+                  {journeyActive && (
+                    <>
+                      <div className="journey-progress"><span style={{ width: `${Math.round(journeyProgress * 100)}%` }} /></div>
+                      <small className="journey-coin-note">{Math.round(journeyProgress * 100)}% complete · {journeyCheckpoints.length}/4 checkpoints reached</small>
+                    </>
+                  )}
+                  {journeyStatus === 'completed' && (
+                    <div className="route-banner ready">Demo ride completed · all route checkpoints reached</div>
+                  )}
+                  {journeyStatus === 'stopped' && <small className="journey-coin-note">Demo ride paused before reaching the destination.</small>}
+                  {journeyStatus === 'live-tracking'
+                    ? <small className="journey-coin-note">Live device GPS controls the vehicle position. No driver GPS feed or ride booking is implied.</small>
+                    : <small className="journey-coin-note">{journeyCoins} preview coins collected · visual-only, never added to the wallet</small>}
                 </div>
               )}
               {mapError && <div className="mobility-error"><AlertTriangle size={14} /> {mapError}</div>}

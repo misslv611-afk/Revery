@@ -1,8 +1,4 @@
-const OVERPASS_ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-]
+const OVERPASS_URL = 'https://overpass-api.de/api/interpreter'
 
 function toLocalPoint(lat, lon, center) {
   const metersPerLon = 111320 * Math.cos((center.lat * Math.PI) / 180)
@@ -37,25 +33,14 @@ export async function fetchNearbyWorld(latitude, longitude, signal) {
     (._;>;);
     out body;
   `
-  let payload = null
-  let lastError = null
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: new URLSearchParams({ data: query }),
-        signal,
-      })
-      if (!response.ok) throw new Error(`OpenStreetMap request failed (${response.status})`)
-      payload = await response.json()
-      break
-    } catch (error) {
-      if (error.name === 'AbortError') throw error
-      lastError = error
-    }
-  }
-  if (!payload) throw new Error(lastError?.message || 'Nearby OpenStreetMap data is temporarily unavailable.')
+  const response = await fetch(OVERPASS_URL, {
+    method: 'POST',
+    body: new URLSearchParams({ data: query }),
+    signal,
+  })
+  if (!response.ok) throw new Error(`OpenStreetMap request failed (${response.status})`)
+
+  const payload = await response.json()
   const nodes = new Map(
     payload.elements
       .filter((element) => element.type === 'node')

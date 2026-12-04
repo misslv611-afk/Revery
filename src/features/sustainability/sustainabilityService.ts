@@ -5,7 +5,6 @@ import {
   DEFAULT_ACHIEVEMENTS,
   DEFAULT_CHALLENGES,
   DEFAULT_PLANT_CATALOG,
-  DEFAULT_VOUCHERS,
   SAMPLE_DIRECTORY_USERS,
   SAMPLE_LEADERBOARD,
   SAMPLE_PLANTING_LEDGER,
@@ -435,114 +434,35 @@ export async function awardRideCompletionRewards(params: {
   };
 }
 
-export async function awardPreviewWalkingSession(
-  userId: string,
-  sessionId: string,
-  distanceKm: number,
-): Promise<{ coinsAwarded: number; co2SavedKg: number }> {
-  if (isSupabaseConfigured && supabase) {
-    throw new Error('Preview walking rewards are disabled when the live wallet is connected.')
-  }
-  const state = ensureUserRecords(loadPreviewState(), userId)
-  const duplicate = state.transactions.some(
-    (transaction) => transaction.reference_type === 'walk' && transaction.reference_id === sessionId,
-  )
-  if (duplicate) return { coinsAwarded: 0, co2SavedKg: 0 }
-
-  const safeDistance = Math.max(0, Math.min(Number(distanceKm) || 0, 100))
-  const coinsAwarded = Math.max(5, Math.min(60, 15 + Math.floor(safeDistance * 10)))
-  const co2SavedKg = Number((safeDistance * 0.192).toFixed(3))
-  const now = new Date().toISOString()
-  const wallet = state.wallets[userId]
-  wallet.balance += coinsAwarded
-  wallet.lifetime_earned += coinsAwarded
-  wallet.updated_at = now
-  state.userStats[userId].co2_kg = Number((state.userStats[userId].co2_kg + co2SavedKg).toFixed(3))
-  state.userStats[userId].rides += 1
-  state.transactions.unshift({
-    id: `tx-walk-${sessionId}`,
-    user_id: userId,
-    amount: coinsAwarded,
-    tx_type: 'ride_reward',
-    reference_type: 'walk',
-    reference_id: sessionId,
-    description: `Completed ${safeDistance.toFixed(2)} km exploration walk`,
-    metadata: { distance_km: safeDistance, co2_saved_kg: co2SavedKg, preview: true },
-    created_at: now,
-  })
-  savePreviewState(state)
-  return { coinsAwarded, co2SavedKg }
-}
-
 export async function getVouchersAndRedemptions(userId: string): Promise<{
   vouchers: VoucherItem[];
   redemptions: VoucherRedemption[];
 }> {
   if (!isSupabaseConfigured || !supabase) {
-    const state = loadPreviewState();
-    return {
-      vouchers: DEFAULT_VOUCHERS,
-      redemptions: state.redemptions.filter((r) => r.user_id === userId),
-    };
+    // Never present locally invented partner offers or generated codes as commercial vouchers.
+    return { vouchers: [], redemptions: [] };
   }
 
   const [{ data: vouchers }, { data: redemptions }] = await Promise.all([
-    supabase.from('vouchers').select('*').eq('active', true).order('coin_cost', { ascending: true }),
+    supabase.from('vouchers').select('*').eq('active', true).eq('redemption_enabled', true).order('coin_cost', { ascending: true }),
     supabase
       .from('voucher_redemptions')
-      .select('*, vouchers(title)')
+      .select('*, vouchers(title,active,redemption_enabled)')
       .eq('user_id', userId)
       .order('redeemed_at', { ascending: false }),
   ]);
 
   return {
     vouchers: (vouchers ?? []) as VoucherItem[],
-    redemptions: ((redemptions ?? []) as Array<VoucherRedemption & { vouchers?: { title?: string } }>).map(
-      (r) => ({
-        ...r,
-        voucher_title: r.vouchers?.title,
-      })
+    redemptions: ((redemptions ?? []) as Array<VoucherRedemption & { vouchers?: { title?: string; active?: boolean; redemption_enabled?: boolean } }>).filter((r) => r.vouchers?.active === true && r.vouchers?.redemption_enabled === true).map(
+      (r) => ({ ...r, voucher_title: r.vouchers?.title })
     ),
   };
 }
 
 export async function redeemVoucher(userId: string, voucherId: string): Promise<VoucherRedemption> {
   if (!isSupabaseConfigured || !supabase) {
-    const state = ensureUserRecords(loadPreviewState(), userId);
-    const voucher = DEFAULT_VOUCHERS.find((v) => v.id === voucherId);
-    if (!voucher) throw new Error('Voucher not found.');
-    const wallet = state.wallets[userId];
-    if (wallet.balance < voucher.coin_cost) {
-      throw new Error(`Insufficient Revery coins (${wallet.balance} available, ${voucher.coin_cost} needed).`);
-    }
-    const now = new Date().toISOString();
-    wallet.balance -= voucher.coin_cost;
-    wallet.lifetime_spent += voucher.coin_cost;
-    wallet.updated_at = now;
-
-    const redemption: VoucherRedemption = {
-      id: `red-${Date.now()}`,
-      user_id: userId,
-      voucher_id: voucher.id,
-      voucher_title: voucher.title,
-      coin_cost: voucher.coin_cost,
-      redemption_code: `REV-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
-      status: 'active',
-      redeemed_at: now,
-    };
-    state.redemptions.unshift(redemption);
-    state.transactions.unshift({
-      id: `tx-red-${Date.now()}`,
-      user_id: userId,
-      amount: -voucher.coin_cost,
-      tx_type: 'voucher_redemption',
-      reference_type: 'voucher_redemption',
-      reference_id: redemption.id,
-      description: `Redeemed ${voucher.title}`,
-      created_at: now,
-    });
-    savePreviewState(state);
-    return redemption;
+    throw new Error('Commercial voucher redemption is not connected yet. No coins were deducted and no voucher code was created.');
   }
 
   const { data, error } = await supabase.rpc('redeem_voucher', { p_voucher_id: voucherId });
@@ -855,6 +775,51 @@ export async function saveEcosystemPlacements(
   }
 }
 
+export async function getFriendEcosystem(friendId: string) {
+  if (!isSupabaseConfigured || !supabase) throw new Error('Connect Supabase to visit a friend’s saved grove.');
+  const { data, error } = await supabase.from('ecosystem_placements').select('island_theme,items').eq('user_id', friendId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return { island_theme: data?.island_theme ?? 'emerald_terrace', items: (data?.items ?? []) as PlacedEcosystemItem[] };
+}
+
+export async function getEcosystemBattles(userId: string) {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase.from('ecosystem_battles').select('*')
+    .or(`challenger_id.eq.${userId},opponent_id.eq.${userId}`).order('created_at', { ascending: false });
+  if (error) {
+    if (isSchemaMissingError(error)) return [];
+    throw new Error(error.message);
+  }
+  return data ?? [];
+}
+
+export async function getEcosystemBattleScores(battles: Array<{ challenger_id: string; opponent_id: string }>) {
+  if (!isSupabaseConfigured || !supabase || battles.length === 0) return {} as Record<string, number>;
+  const participantIds = [...new Set(battles.flatMap((battle) => [battle.challenger_id, battle.opponent_id]))];
+  const { data, error } = await supabase.from('ecosystem_inventory').select('user_id,plant_id').in('user_id', participantIds);
+  if (error) throw new Error(error.message);
+  const counts: Record<string, Set<string>> = {};
+  for (const row of data ?? []) {
+    counts[row.user_id] ??= new Set<string>();
+    counts[row.user_id].add(row.plant_id);
+  }
+  return Object.fromEntries(participantIds.map((id) => [id, counts[id]?.size ?? 0]));
+}
+
+export async function inviteEcosystemBattle(userId: string, opponentId: string) {
+  if (!isSupabaseConfigured || !supabase) throw new Error('Connect Supabase and apply migration 004 to invite friends to a grove battle.');
+  const { data, error } = await supabase.from('ecosystem_battles').insert({ challenger_id: userId, opponent_id: opponentId, challenge_type: 'biodiversity', target_species: 5 }).select('*').single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export async function respondEcosystemBattle(userId: string, battleId: string, accept: boolean) {
+  if (!isSupabaseConfigured || !supabase) throw new Error('Connect Supabase and apply migration 004 to respond to grove battles.');
+  const { data, error } = await supabase.rpc('respond_ecosystem_battle', { p_battle_id: battleId, p_accept: accept });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 export async function getCommunityData(userId: string): Promise<{
   leaderboard: LeaderboardEntry[];
   friendships: FriendshipRecord[];
@@ -917,10 +882,7 @@ export async function getCommunityData(userId: string): Promise<{
   const [{ data: profiles }, { data: friendships }, { data: challenges }, { data: parts }] =
     await Promise.all([
       supabase.from('profiles').select('*').limit(30),
-      supabase
-        .from('friendships')
-        .select('*')
-        .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
+      supabase.from('friendships').select('*').or(`requester_id.eq.${userId},addressee_id.eq.${userId}`),
       supabase.from('community_challenges').select('*'),
       supabase.from('challenge_participations').select('*').eq('user_id', userId),
     ]);
@@ -947,6 +909,11 @@ export async function getCommunityData(userId: string): Promise<{
   }));
 
   const profileMap = new Map(profileRows.map((p) => [p.id, p]));
+  const friendIds = ((friendships ?? []) as FriendshipRecord[]).map((f) => f.requester_id === userId ? f.addressee_id : f.requester_id);
+  const { data: avatarRows } = friendIds.length
+    ? await supabase.from('avatar_loadouts').select('*').in('user_id', friendIds)
+    : { data: [] as Array<Record<string, unknown>> };
+  const avatarMap = new Map((avatarRows ?? []).map((row) => [String(row.user_id), row]));
   const leaderboard: LeaderboardEntry[] =
     liveLeaderboardRows.length > 0
       ? liveLeaderboardRows.map((row) => {
@@ -976,7 +943,7 @@ export async function getCommunityData(userId: string): Promise<{
     const other = profileMap.get(otherId);
     return {
       ...f,
-      other_user: other ?? { id: otherId, full_name: 'Revery Member' },
+      other_user: { ...(other ?? { id: otherId, full_name: 'Revery Member' }), avatar_loadout: avatarMap.get(otherId) as NonNullable<FriendshipRecord['other_user']>['avatar_loadout'] },
     };
   });
 

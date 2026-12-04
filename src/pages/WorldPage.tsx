@@ -31,7 +31,6 @@ export function WorldPage() {
 
       <GameHUD />
       <MobilityMap />
-      <div className="world-attribution">Map data © OpenStreetMap contributors · Foreground GPS only</div>
 
       <AnimatePresence>
         {!entered && (

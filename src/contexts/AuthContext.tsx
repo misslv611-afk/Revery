@@ -129,33 +129,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     let mounted = true;
+    // Never let an unavailable auth endpoint keep the whole app on its boot screen.
+    const startupTimeout = window.setTimeout(() => {
+      if (mounted) setLoading(false);
+    }, 8000);
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      if (data.session?.user) {
-        loadProfileForUser(data.session.user).finally(() => {
-          if (mounted) setLoading(false);
-        });
-      } else {
-        setLoading(false);
-      }
-    });
+    const finishStartup = () => {
+      window.clearTimeout(startupTimeout);
+      if (mounted) setLoading(false);
+    };
 
+    // Subscribe first so a refreshed or restored session is not missed while getSession runs.
     const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!mounted) return;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
-        loadProfileForUser(nextSession.user);
+        // Profile lookup is intentionally non-blocking for the initial world render.
+        void loadProfileForUser(nextSession.user).catch(() => undefined);
       } else {
         setProfile(null);
       }
-      setLoading(false);
+      finishStartup();
     });
+
+    void supabase.auth.getSession()
+      .then(async ({ data, error }) => {
+        if (!mounted) return;
+        if (error) throw error;
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+        if (data.session?.user) {
+          // Do not block app startup on a slow profile query.
+          void loadProfileForUser(data.session.user).catch(() => undefined);
+        }
+      })
+      .catch((error) => {
+        console.warn('[Revery] Session restore failed; continuing to the app shell.', error);
+        if (mounted) {
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+        }
+      })
+      .finally(finishStartup);
 
     return () => {
       mounted = false;
+      window.clearTimeout(startupTimeout);
       sub.subscription.unsubscribe();
     };
   }, [loadProfileForUser]);
