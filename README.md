@@ -118,3 +118,8 @@ cycling are treated as 0 kg/km, public transit as 0.041 kg/km, and carpooling as
 the baseline multiplied by ride distance, rounded to 0.001 kg. These are
 disclosed demo assumptions, not a lifecycle analysis or a guarantee of actual
 emissions.
+
+
+## MVP handoff and merge notes
+
+See [`MVP_HANDOFF.md`](./MVP_HANDOFF.md) for the implemented exploration, GPS, pedestrian-routing, avatar, wallet, voucher and merge workflow. Copy `.env.example` to `.env.local` before running.

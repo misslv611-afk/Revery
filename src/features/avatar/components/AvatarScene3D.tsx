@@ -5,7 +5,7 @@ import type * as THREE from 'three';
 import type { AvatarLoadout } from '../../sustainability/sustainabilityService';
 import { SHOES } from '../avatarCatalog';
 
-function AvatarMesh({ loadout }: { loadout: AvatarLoadout }) {
+export function AvatarMesh({ loadout }: { loadout: AvatarLoadout }) {
   const rootRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
   const leftArmRef = useRef<THREE.Group>(null);

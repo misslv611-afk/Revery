@@ -5,6 +5,9 @@ const OSRM_BASE = (
   import.meta.env.VITE_OSRM_BASE_URL || 'https://router.project-osrm.org'
 ).replace(/\/+$/, '')
 const OSRM_PROFILE = import.meta.env.VITE_OSRM_PROFILE || 'driving'
+const VALHALLA_BASE = (
+  import.meta.env.VITE_VALHALLA_BASE_URL || 'https://valhalla1.openstreetmap.de/route'
+).replace(/\/+$/, '')
 
 const searchCache = new Map()
 const routeCache = new Map()
@@ -91,37 +94,83 @@ export async function reverseGeocode(coord, signal) {
   }
 }
 
+function decodePolyline6(encoded) {
+  let index = 0
+  let lat = 0
+  let lng = 0
+  const coordinates = []
+  while (index < encoded.length) {
+    let result = 0
+    let shift = 0
+    let byte
+    do {
+      byte = encoded.charCodeAt(index++) - 63
+      result |= (byte & 0x1f) << shift
+      shift += 5
+    } while (byte >= 0x20 && index < encoded.length)
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1)
+
+    result = 0
+    shift = 0
+    do {
+      byte = encoded.charCodeAt(index++) - 63
+      result |= (byte & 0x1f) << shift
+      shift += 5
+    } while (byte >= 0x20 && index < encoded.length)
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1)
+    coordinates.push([lng / 1e6, lat / 1e6])
+  }
+  return coordinates
+}
+
 export async function fetchRoadRoute(from, to, signal) {
   if (!isValidCoordinate(from) || !isValidCoordinate(to)) {
     throw new Error('Valid start and destination coordinates are required.')
   }
-  const key = `${from.lat.toFixed(5)},${from.lng.toFixed(5)};${to.lat.toFixed(5)},${to.lng.toFixed(5)}`
+  const key = `walk:${from.lat.toFixed(5)},${from.lng.toFixed(5)};${to.lat.toFixed(5)},${to.lng.toFixed(5)}`
   if (routeCache.has(key)) return routeCache.get(key)
 
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 12000)
+  const timer = window.setTimeout(() => controller.abort(), 18000)
   const combinedSignal = signal && typeof AbortSignal.any === 'function'
     ? AbortSignal.any([signal, controller.signal])
     : controller.signal
   try {
-    const coordinates = `${from.lng},${from.lat};${to.lng},${to.lat}`
-    const response = await fetch(
-      `${OSRM_BASE}/route/v1/${OSRM_PROFILE}/${coordinates}?overview=full&geometries=geojson&steps=false`,
-      { signal: combinedSignal },
-    )
-    if (!response.ok) throw new Error(`Routing request failed (${response.status})`)
+    // Pedestrian routing follows mapped footpaths and walkable streets. Do not
+    // silently substitute a driving route for a walking journey.
+    const response = await fetch(VALHALLA_BASE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      signal: combinedSignal,
+      body: JSON.stringify({
+        locations: [
+          { lat: from.lat, lon: from.lng },
+          { lat: to.lat, lon: to.lng },
+        ],
+        costing: 'pedestrian',
+        units: 'kilometers',
+        shape_format: 'polyline6',
+        directions_options: { units: 'kilometers' },
+      }),
+    })
+    if (!response.ok) throw new Error(`Pedestrian routing unavailable (${response.status})`)
     const data = await response.json()
-    if (data.code !== 'Ok' || !data.routes?.length) {
-      throw new Error(data.message || 'No supported road route was found.')
+    const leg = data.trip?.legs?.[0]
+    if (!leg?.shape || !data.trip?.summary) {
+      throw new Error(data.error || 'No walkable route was found for this destination.')
     }
     const route = {
-      geometry: data.routes[0].geometry,
-      distanceMeters: data.routes[0].distance,
-      durationSeconds: data.routes[0].duration,
-      provider: 'OSRM / OpenStreetMap',
+      geometry: { type: 'LineString', coordinates: decodePolyline6(leg.shape) },
+      distanceMeters: Number(data.trip.summary.length) * 1000,
+      durationSeconds: Number(data.trip.summary.time),
+      provider: 'Valhalla pedestrian · OpenStreetMap',
+      travelMode: 'walking',
     }
     routeCache.set(key, route)
     return route
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    throw new Error(`${error.message}. Try another destination or retry when the routing service is available.`)
   } finally {
     window.clearTimeout(timer)
   }

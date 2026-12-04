@@ -4,8 +4,13 @@ import {
   ContactShadows, Float, Html, OrbitControls, Sky, Sparkles,
 } from '@react-three/drei'
 import * as THREE from 'three'
+import { AvatarMesh } from '../../features/avatar/components/AvatarScene3D'
+import { useAvatarStore } from '../../features/avatar/avatarStore'
 import { geoToLocal } from '../../services/mobility'
 import { useGameStore } from '../../store/gameStore'
+import {
+  AncientPassage, ArcaneWaystone, FantasyRoofline,
+} from './FantasyWorldModules'
 
 const treePositions = [
   [-7, 0, -5, 1.2], [-5.7, 0, -7.8, 0.9], [-9, 0, -8.5, 1.1], [-10.5, 0, -4, 0.85],
@@ -63,11 +68,10 @@ function GlowingFlower({ position, color = '#d6f37d' }) {
   )
 }
 
-function PlayerAvatar({ position = [0.3, 0.15, 1.2], heading = null }) {
+function PlayerAvatar({ position = [0.3, 0.15, 1.2], heading = null, loadout }) {
   const ref = useRef()
   useFrame(({ clock }) => {
     if (ref.current) {
-      ref.current.position.y = Math.sin(clock.elapsedTime * 2.2) * 0.025
       ref.current.rotation.y = Math.sin(clock.elapsedTime * 0.45) * 0.08
     }
   })
@@ -77,31 +81,8 @@ function PlayerAvatar({ position = [0.3, 0.15, 1.2], heading = null }) {
         <ringGeometry args={[0.42, 0.52, 32]} />
         <meshBasicMaterial color="#aee47d" transparent opacity={0.72} />
       </mesh>
-      <group ref={ref}>
-        <mesh position={[0, 1.45, 0]} castShadow>
-          <sphereGeometry args={[0.25, 12, 10]} />
-          <meshStandardMaterial color="#c98e68" flatShading />
-        </mesh>
-        <mesh position={[0, 1.65, -0.03]} castShadow>
-          <sphereGeometry args={[0.25, 9, 7, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
-          <meshStandardMaterial color="#3e2a25" flatShading />
-        </mesh>
-        <mesh position={[0, 0.93, 0]} castShadow>
-          <capsuleGeometry args={[0.23, 0.55, 5, 8]} />
-          <meshStandardMaterial color="#e2b653" flatShading />
-        </mesh>
-        <mesh position={[-0.13, 0.33, 0]} castShadow rotation={[0, 0, 0.06]}>
-          <capsuleGeometry args={[0.09, 0.48, 4, 7]} />
-          <meshStandardMaterial color="#283d36" />
-        </mesh>
-        <mesh position={[0.13, 0.33, 0]} castShadow rotation={[0, 0, -0.06]}>
-          <capsuleGeometry args={[0.09, 0.48, 4, 7]} />
-          <meshStandardMaterial color="#283d36" />
-        </mesh>
-        <mesh position={[0, 1.02, -0.25]} castShadow>
-          <boxGeometry args={[0.38, 0.48, 0.18]} />
-          <meshStandardMaterial color="#315d45" />
-        </mesh>
+      <group ref={ref} scale={0.9}>
+        <AvatarMesh loadout={loadout} />
       </group>
       <Html position={[0, 2.05, 0]} center distanceFactor={13}>
         <div className="map-label">You · Lv 12</div>
@@ -251,18 +232,44 @@ function OSMBuilding({ building, index }) {
   )
 }
 
-function OSMWorld({ data }) {
+function OSMWater({ water }) {
+  const geometry = useMemo(() => {
+    if (!water.points?.length) return null
+    const shape = new THREE.Shape()
+    water.points.forEach((point, index) => {
+      if (index === 0) shape.moveTo(point.x, -point.z)
+      else shape.lineTo(point.x, -point.z)
+    })
+    shape.closePath()
+    return new THREE.ShapeGeometry(shape)
+  }, [water])
+  if (!geometry) return null
+  return (
+    <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]} receiveShadow>
+      <meshStandardMaterial color="#387d83" roughness={0.2} metalness={0.08} transparent opacity={0.9} />
+    </mesh>
+  )
+}
+
+function OSMWorld({ data, onInspect }) {
   return (
     <group>
       {data.roads.map((road) => <Road key={road.id} points={road.points} muted={road.kind === 'footway'} />)}
       {data.buildings.map((building, index) => (
-        <OSMBuilding key={building.id} building={building} index={index} />
+        <group key={building.id}>
+          <OSMBuilding building={building} index={index} />
+          {index < 22 && <FantasyRoofline building={building} index={index} />}
+        </group>
       ))}
       {data.parks.map((park) => (
         <group key={park.id} position={[park.x, 0, park.z]}>
           <LowPolyTree position={[0, 0, 0]} scale={0.72} />
           <LowPolyTree position={[0.8, 0, -0.6]} scale={0.56} />
         </group>
+      ))}
+      {(data.waters || []).map((water) => <OSMWater key={water.id} water={water} />)}
+      {(data.pointsOfInterest || []).map((point) => (
+        <ArcaneWaystone key={point.id} point={point} onInspect={onInspect} />
       ))}
     </group>
   )
@@ -282,6 +289,7 @@ function DemoWorld() {
       <Road points={crossing} muted />
       <DemoArchitecture />
       <Sanctuary />
+      <AncientPassage />
       <mesh position={[-7.7, 0.06, -6.8]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[2.25, 32]} />
         <meshStandardMaterial color="#315f5b" roughness={0.25} metalness={0.1} />
@@ -300,19 +308,20 @@ function DemoWorld() {
   )
 }
 
-function WorldScene({ osmData, avatarPosition, avatarHeading, routePoints, gpsStatus }) {
+function WorldScene({ osmData, avatarPosition, avatarHeading, avatarLoadout, routePoints, gpsStatus }) {
   const collectSeed = useGameStore((state) => state.collectSeed)
+  const setWorldInteraction = useGameStore((state) => state.setWorldInteraction)
   return (
     <>
-      <color attach="background" args={['#9bb1a0']} />
-      <fog attach="fog" args={['#9bb1a0', 22, 48]} />
-      <Sky distance={450000} sunPosition={[-4, 7, -5]} inclination={0.58} azimuth={0.18} turbidity={7} rayleigh={1.8} />
-      <ambientLight intensity={1.05} color="#b8d1bd" />
-      <hemisphereLight intensity={1.1} color="#c7d9c1" groundColor="#26342c" />
+      <color attach="background" args={['#182238']} />
+      <fog attach="fog" args={['#182238', 20, 48]} />
+      <Sky distance={450000} sunPosition={[-4, 4, -5]} inclination={0.52} azimuth={0.18} turbidity={9} rayleigh={3.2} />
+      <ambientLight intensity={0.72} color="#8ea6c9" />
+      <hemisphereLight intensity={0.9} color="#9bbde0" groundColor="#17251f" />
       <directionalLight
         position={[-10, 16, 8]}
-        intensity={2.6}
-        color="#ffe0a3"
+        intensity={2.25}
+        color="#ffc98b"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-18}
@@ -322,15 +331,17 @@ function WorldScene({ osmData, avatarPosition, avatarHeading, routePoints, gpsSt
       />
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[23, 64]} />
-        <meshStandardMaterial color="#486a4b" roughness={1} />
+        <meshStandardMaterial color="#334f43" roughness={1} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.08, 0]} receiveShadow>
         <circleGeometry args={[29, 64]} />
         <meshStandardMaterial color="#273d30" />
       </mesh>
-      {osmData ? <OSMWorld data={osmData} /> : <DemoWorld />}
+      {osmData
+        ? <OSMWorld data={osmData} onInspect={(point) => setWorldInteraction({ type: 'landmark', ...point })} />
+        : <DemoWorld />}
       {routePoints.length > 1 && <Road points={routePoints} route />}
-      <PlayerAvatar position={avatarPosition} heading={avatarHeading} />
+      <PlayerAvatar position={avatarPosition} heading={avatarHeading} loadout={avatarLoadout} />
       {!osmData && (
         <>
           <Collectible position={[-3.4, 0, -2.7]} onCollect={collectSeed} />
@@ -353,7 +364,7 @@ function WorldScene({ osmData, avatarPosition, avatarHeading, routePoints, gpsSt
         maxPolarAngle={Math.PI / 2.6}
         minDistance={12}
         maxDistance={32}
-        target={[0, 0.4, 0]}
+        target={[avatarPosition[0], 0.8, avatarPosition[2]]}
       />
     </>
   )
@@ -365,6 +376,7 @@ export function GameWorld() {
   const gpsReading = useGameStore((state) => state.gpsReading)
   const route = useGameStore((state) => state.route)
   const gpsStatus = useGameStore((state) => state.gpsStatus)
+  const savedLoadout = useAvatarStore((state) => state.loadout)
   const avatarPosition = useMemo(() => {
     if (!gpsReading || !worldOrigin) return [0.3, 0.15, 1.2]
     const local = geoToLocal(gpsReading.coords, worldOrigin)
@@ -376,6 +388,13 @@ export function GameWorld() {
       .map(([lng, lat]) => geoToLocal({ lat, lng }, worldOrigin))
       .filter((point) => Math.abs(point.x) <= 24 && Math.abs(point.z) <= 24)
   }, [route, worldOrigin])
+  const avatarLoadout = useMemo(
+    () => ({
+      ...savedLoadout,
+      animation: gpsReading?.speedMps > 0.4 ? 'walk' : savedLoadout.animation,
+    }),
+    [savedLoadout, gpsReading?.speedMps],
+  )
 
   return (
     <Canvas
@@ -390,6 +409,7 @@ export function GameWorld() {
           osmData={osmData}
           avatarPosition={avatarPosition}
           avatarHeading={gpsReading?.headingDeg}
+          avatarLoadout={avatarLoadout}
           routePoints={routePoints}
           gpsStatus={gpsStatus}
         />

@@ -194,7 +194,7 @@ export function MobilityMap() {
       } finally {
         setSearching(false)
       }
-    }, 350)
+    }, 1000)
     return () => {
       controller.abort()
       window.clearTimeout(timer)
@@ -278,7 +278,7 @@ export function MobilityMap() {
                   <button className="map-utility danger" onClick={stopLocation}><Square size={13} /> Stop</button>
                 )}
               </div>
-              {routeStatus === 'loading' && <div className="route-banner"><LoaderCircle className="spin" size={14} /> Calculating an OSRM road route…</div>}
+              {routeStatus === 'loading' && <div className="route-banner"><LoaderCircle className="spin" size={14} /> Finding a real pedestrian route…</div>}
               {routeError && <div className="mobility-error"><AlertTriangle size={14} /> {routeError}</div>}
               {route && (
                 <div className="route-banner ready">

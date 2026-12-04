@@ -137,7 +137,9 @@ export function RewardsView() {
       const red = await redeemVoucher(activeUserId, voucher.id);
       setBanner({
         type: 'success',
-        text: `Redeemed ${voucher.title}! Code: ${red.redemption_code}`,
+        text: isSupabaseConfigured
+          ? `Redeemed ${voucher.title}! Code: ${red.redemption_code}`
+          : `Preview redemption recorded for ${voucher.title}. Demo code: ${red.redemption_code}`,
       });
       await loadAll();
     } catch (err) {
@@ -222,7 +224,9 @@ export function RewardsView() {
             <div className="text-[11px] uppercase tracking-wider text-slate-400">Available Balance</div>
             <div className="font-display text-2xl font-extrabold text-white">
               {loading ? '...' : wallet?.balance ?? 0}{' '}
-              <span className="text-xs font-medium text-amber-300">Demo Coins</span>
+              <span className="text-xs font-medium text-amber-300">
+                {isSupabaseConfigured ? 'Revery Coins' : 'Preview RC'}
+              </span>
             </div>
           </div>
         </div>
@@ -242,6 +246,15 @@ export function RewardsView() {
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           )}
           <span>{banner.text}</span>
+        </div>
+      )}
+
+      {!isSupabaseConfigured && (
+        <div className="mb-5 flex items-start gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-100">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <span>
+            Preview catalogue only: partner names, offers, balances, and codes below are demonstration data stored locally and are not real commercial offers.
+          </span>
         </div>
       )}
 
@@ -333,9 +346,12 @@ export function RewardsView() {
           <Card>
             <SectionTitle
               title="Voucher Catalogue"
-              subtitle="Atomic coin redemption via Member 3 backend"
+              subtitle={isSupabaseConfigured ? 'Atomic Revery Coin redemption via Supabase' : 'Demonstration offers for preview testing'}
               action={<Ticket className="h-4 w-4 text-emerald-400" />}
             />
+            <p className="mb-3 text-[11px] leading-relaxed text-slate-400">
+              Offer expiry, minimum purchase, maximum discount, terms, eligibility, and redemption instructions are shown only when supplied by backend voucher records. They are not currently part of the voucher API contract and are not inferred.
+            </p>
             <div className="space-y-3">
               {vouchers.map((v) => {
                 const canAfford = (wallet?.balance ?? 0) >= v.coin_cost;
@@ -348,7 +364,7 @@ export function RewardsView() {
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-white">{v.title}</span>
                         <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
-                          {v.partner}
+                          {isSupabaseConfigured ? v.partner : `${v.partner} · Demo`}
                         </span>
                       </div>
                       <div className="mt-0.5 font-medium text-emerald-300">{v.discount_label}</div>

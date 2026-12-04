@@ -435,6 +435,45 @@ export async function awardRideCompletionRewards(params: {
   };
 }
 
+export async function awardPreviewWalkingSession(
+  userId: string,
+  sessionId: string,
+  distanceKm: number,
+): Promise<{ coinsAwarded: number; co2SavedKg: number }> {
+  if (isSupabaseConfigured && supabase) {
+    throw new Error('Preview walking rewards are disabled when the live wallet is connected.')
+  }
+  const state = ensureUserRecords(loadPreviewState(), userId)
+  const duplicate = state.transactions.some(
+    (transaction) => transaction.reference_type === 'walk' && transaction.reference_id === sessionId,
+  )
+  if (duplicate) return { coinsAwarded: 0, co2SavedKg: 0 }
+
+  const safeDistance = Math.max(0, Math.min(Number(distanceKm) || 0, 100))
+  const coinsAwarded = Math.max(5, Math.min(60, 15 + Math.floor(safeDistance * 10)))
+  const co2SavedKg = Number((safeDistance * 0.192).toFixed(3))
+  const now = new Date().toISOString()
+  const wallet = state.wallets[userId]
+  wallet.balance += coinsAwarded
+  wallet.lifetime_earned += coinsAwarded
+  wallet.updated_at = now
+  state.userStats[userId].co2_kg = Number((state.userStats[userId].co2_kg + co2SavedKg).toFixed(3))
+  state.userStats[userId].rides += 1
+  state.transactions.unshift({
+    id: `tx-walk-${sessionId}`,
+    user_id: userId,
+    amount: coinsAwarded,
+    tx_type: 'ride_reward',
+    reference_type: 'walk',
+    reference_id: sessionId,
+    description: `Completed ${safeDistance.toFixed(2)} km exploration walk`,
+    metadata: { distance_km: safeDistance, co2_saved_kg: co2SavedKg, preview: true },
+    created_at: now,
+  })
+  savePreviewState(state)
+  return { coinsAwarded, co2SavedKg }
+}
+
 export async function getVouchersAndRedemptions(userId: string): Promise<{
   vouchers: VoucherItem[];
   redemptions: VoucherRedemption[];
@@ -457,7 +496,7 @@ export async function getVouchersAndRedemptions(userId: string): Promise<{
   ]);
 
   return {
-    vouchers: (vouchers && vouchers.length > 0 ? vouchers : DEFAULT_VOUCHERS) as VoucherItem[],
+    vouchers: (vouchers ?? []) as VoucherItem[],
     redemptions: ((redemptions ?? []) as Array<VoucherRedemption & { vouchers?: { title?: string } }>).map(
       (r) => ({
         ...r,
@@ -508,33 +547,12 @@ export async function redeemVoucher(userId: string, voucherId: string): Promise<
 
   const { data, error } = await supabase.rpc('redeem_voucher', { p_voucher_id: voucherId });
   if (!error) return data as VoucherRedemption;
-  if (!isSchemaMissingError(error)) throw new Error(error.message);
-
-  // Preview fallback if Member 3 voucher RPC isn't deployed yet
-  const state = ensureUserRecords(loadPreviewState(), userId);
-  const voucher = DEFAULT_VOUCHERS.find((v) => v.id === voucherId);
-  if (!voucher) throw new Error('Voucher not found.');
-  const wallet = state.wallets[userId];
-  if (wallet.balance < voucher.coin_cost) {
-    throw new Error(`Insufficient Revery coins (${wallet.balance} available, ${voucher.coin_cost} needed).`);
+  if (isSchemaMissingError(error)) {
+    throw new Error(
+      'Voucher redemption is unavailable because the redeem_voucher backend RPC is not deployed. No coins were deducted.'
+    );
   }
-  const now = new Date().toISOString();
-  wallet.balance -= voucher.coin_cost;
-  wallet.lifetime_spent += voucher.coin_cost;
-  wallet.updated_at = now;
-  const redemption: VoucherRedemption = {
-    id: `red-${Date.now()}`,
-    user_id: userId,
-    voucher_id: voucher.id,
-    voucher_title: voucher.title,
-    coin_cost: voucher.coin_cost,
-    redemption_code: `REV-${Math.random().toString(36).slice(2, 10).toUpperCase()}`,
-    status: 'active',
-    redeemed_at: now,
-  };
-  state.redemptions.unshift(redemption);
-  savePreviewState(state);
-  return redemption;
+  throw new Error(error.message);
 }
 
 export async function getAchievements(
@@ -725,22 +743,12 @@ export async function unlockEcosystemPlant(
 
   const { data, error } = await supabase.rpc('unlock_ecosystem_plant', { p_plant_id: plantId });
   if (!error) return data as EcosystemInventoryItem;
-  if (!isSchemaMissingError(error)) throw new Error(error.message);
-
-  const state = ensureUserRecords(loadPreviewState(), userId);
-  const plant = DEFAULT_PLANT_CATALOG.find((p) => p.id === plantId && !p.is_special);
-  if (!plant) throw new Error('Plant not found.');
-  const item: EcosystemInventoryItem = {
-    id: `inv-${Date.now()}`,
-    user_id: userId,
-    plant_id: plantId,
-    unlocked_via: plant.coin_cost === 0 ? 'starter' : 'coins',
-    quantity: 1,
-    unlocked_at: new Date().toISOString(),
-  };
-  state.inventory.push(item);
-  savePreviewState(state);
-  return item;
+  if (isSchemaMissingError(error)) {
+    throw new Error(
+      'Plant unlocking is unavailable because the unlock_ecosystem_plant backend RPC is not deployed. No coins were deducted.'
+    );
+  }
+  throw new Error(error.message);
 }
 
 export async function purchaseSpecialPlantSimulated(

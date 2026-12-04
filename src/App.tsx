@@ -32,7 +32,7 @@ function ProtectedShell({ children }: { children: React.ReactNode }) {
     return <AuthPage />;
   }
 
-  const isWorldRoute = location.pathname === '/world';
+  const isWorldRoute = location.pathname === '/' || location.pathname === '/world';
 
   return (
     <div className="min-h-screen bg-[#070d12] text-slate-100">
@@ -48,8 +48,9 @@ export function App() {
       <BrowserRouter>
         <ProtectedShell>
           <Routes>
-            <Route path="/" element={<DashboardPage />} />
+            <Route path="/" element={<WorldPage />} />
             <Route path="/world" element={<WorldPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/rides/find" element={<FindRidePage />} />
             <Route path="/rides/offer" element={<OfferRidePage />} />
             <Route path="/rides/my" element={<MyRidesPage />} />

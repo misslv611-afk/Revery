@@ -2,10 +2,7 @@ import { create } from 'zustand'
 
 export const useGameStore = create((set) => ({
   activeView: 'explore',
-  coins: 1280,
-  xp: 68,
   seeds: 12,
-  trees: 18,
   gpsStatus: 'idle',
   gpsError: null,
   gpsReading: null,
@@ -19,6 +16,7 @@ export const useGameStore = create((set) => ({
   route: null,
   routeStatus: 'idle',
   routeError: null,
+  worldInteraction: null,
   setView: (activeView) => set({ activeView }),
   closeView: () => set({ activeView: 'explore' }),
   requestLocation: () =>
@@ -34,10 +32,9 @@ export const useGameStore = create((set) => ({
     set({ destination, route: null, routeStatus: destination ? 'idle' : 'idle', routeError: null }),
   setRouteState: (routeStatus, route = null, routeError = null) =>
     set({ routeStatus, route, routeError }),
+  setWorldInteraction: (worldInteraction) => set({ worldInteraction }),
   collectSeed: () =>
     set((state) => ({
       seeds: state.seeds + 1,
-      coins: state.coins + 8,
-      xp: Math.min(100, state.xp + 3),
     })),
 }))
