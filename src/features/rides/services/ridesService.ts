@@ -1,5 +1,6 @@
 import { isSupabaseConfigured, supabase } from '../../../lib/supabase';
 import { DEMO_PERSONAS } from '../../../contexts/AuthContext';
+import { awardRideCompletionRewards } from '../../sustainability/sustainabilityService';
 import type {
   CompatibilityResult,
   Coordinates,
@@ -439,6 +440,23 @@ export async function completeOfferedRide(rideId: string, driverId: string): Pro
     const store = loadPreviewStore();
     const nextStore = applyPreviewCompleteRide(store, rideId, driverId);
     savePreviewStore(nextStore);
+
+    const completedRide = nextStore.rides.find((r) => r.id === rideId);
+    const completedPax = nextStore.requests
+      .filter((req) => req.ride_id === rideId && req.status === 'completed')
+      .map((req) => req.passenger_id);
+    const paxSeats = nextStore.requests
+      .filter((req) => req.ride_id === rideId && req.status === 'completed')
+      .reduce((acc, req) => acc + req.seats_requested, 0);
+
+    await awardRideCompletionRewards({
+      rideId,
+      driverId,
+      passengerIds: completedPax,
+      distanceMeters: completedRide?.distance_meters ?? 5000,
+      vehicleType: 'ev',
+      passengerCount: Math.max(1, paxSeats),
+    });
     return;
   }
 
@@ -446,6 +464,14 @@ export async function completeOfferedRide(rideId: string, driverId: string): Pro
     p_ride_id: rideId,
   });
   if (error) throw new Error(error.message);
+
+  await awardRideCompletionRewards({
+    rideId,
+    driverId,
+    passengerIds: [],
+    distanceMeters: null,
+    passengerCount: 1,
+  });
 }
 
 export async function fetchUserRidesAndRequests(userId: string): Promise<{

@@ -65,7 +65,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
         <div className="mb-5 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-white">
-              {mode === 'signin' ? 'Sign in to REVERY' : 'Create REVERY account'}
+              {mode === 'signin' ? 'Sign in to Revery' : 'Create Revery account'}
             </h2>
             <p className="text-xs text-slate-400">
               {isSupabaseConfigured
