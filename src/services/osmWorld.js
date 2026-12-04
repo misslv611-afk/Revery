@@ -1,0 +1,84 @@
+const OVERPASS_URL = 'https://overpass-api.de/api/interpreter'
+
+function toLocalPoint(lat, lon, center) {
+  const metersPerLon = 111320 * Math.cos((center.lat * Math.PI) / 180)
+  return {
+    x: (lon - center.lon) * metersPerLon * 0.05,
+    z: -(lat - center.lat) * 111320 * 0.05,
+  }
+}
+
+function getHeight(tags = {}) {
+  const direct = Number.parseFloat(tags.height)
+  if (Number.isFinite(direct)) return Math.min(4.8, Math.max(0.7, direct * 0.05))
+  const levels = Number.parseFloat(tags['building:levels'])
+  return Number.isFinite(levels) ? Math.min(4.5, Math.max(0.8, levels * 0.72)) : 1.4
+}
+
+export async function fetchNearbyWorld(latitude, longitude, signal) {
+  const query = `
+    [out:json][timeout:18];
+    (
+      way(around:320,${latitude},${longitude})["highway"];
+      way(around:320,${latitude},${longitude})["building"];
+      way(around:320,${latitude},${longitude})["leisure"="park"];
+    );
+    (._;>;);
+    out body;
+  `
+  const response = await fetch(OVERPASS_URL, {
+    method: 'POST',
+    body: new URLSearchParams({ data: query }),
+    signal,
+  })
+  if (!response.ok) throw new Error(`OpenStreetMap request failed (${response.status})`)
+
+  const payload = await response.json()
+  const nodes = new Map(
+    payload.elements
+      .filter((element) => element.type === 'node')
+      .map((element) => [element.id, element]),
+  )
+  const center = { lat: latitude, lon: longitude }
+  const roads = []
+  const buildings = []
+  const parks = []
+
+  payload.elements
+    .filter((element) => element.type === 'way' && element.nodes)
+    .forEach((way) => {
+      const points = way.nodes
+        .map((id) => nodes.get(id))
+        .filter(Boolean)
+        .map((node) => toLocalPoint(node.lat, node.lon, center))
+        .filter((point) => Math.abs(point.x) < 18 && Math.abs(point.z) < 18)
+
+      if (points.length < 2) return
+      if (way.tags?.highway && roads.length < 34) {
+        roads.push({ id: way.id, points, kind: way.tags.highway })
+      }
+      if (way.tags?.building && buildings.length < 70) {
+        const xs = points.map((point) => point.x)
+        const zs = points.map((point) => point.z)
+        const minX = Math.min(...xs)
+        const maxX = Math.max(...xs)
+        const minZ = Math.min(...zs)
+        const maxZ = Math.max(...zs)
+        buildings.push({
+          id: way.id,
+          x: (minX + maxX) / 2,
+          z: (minZ + maxZ) / 2,
+          width: Math.max(0.35, maxX - minX),
+          depth: Math.max(0.35, maxZ - minZ),
+          height: getHeight(way.tags),
+        })
+      }
+      if (way.tags?.leisure === 'park' && parks.length < 8) {
+        const x = points.reduce((sum, point) => sum + point.x, 0) / points.length
+        const z = points.reduce((sum, point) => sum + point.z, 0) / points.length
+        parks.push({ id: way.id, x, z })
+      }
+    })
+
+  return { roads, buildings, parks }
+}
