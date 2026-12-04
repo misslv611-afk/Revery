@@ -1,6 +1,6 @@
 import {
   Backpack, BadgeCheck, CircleUserRound, Coins, Compass, Footprints,
-  Leaf, LocateFixed, MapPin, Medal, MessageCircleMore, Sprout, Trees, Trophy,
+  Leaf, LocateFixed, Map, MapPin, Medal, MessageCircleMore, Sprout, Trees, Trophy,
 } from 'lucide-react'
 import { useGameStore } from '../../store/gameStore'
 
@@ -14,10 +14,10 @@ const navItems = [
 
 export function GameHUD() {
   const {
-    activeView, setView, coins, xp, trees, gpsStatus, locationLabel,
-    osmSummary, requestLocation,
+    activeView, setView, coins, xp, trees, gpsStatus, gpsError, trackingEnabled,
+    locationLabel, osmSummary, requestLocation, stopLocation, setMapOpen,
   } = useGameStore()
-  const locating = gpsStatus === 'locating' || gpsStatus === 'loading-map'
+  const locating = gpsStatus === 'requesting' || gpsStatus === 'loading-map'
 
   return (
     <div className="hud">
@@ -61,18 +61,25 @@ export function GameHUD() {
             <strong>{locationLabel}</strong>
             <small>
               {osmSummary
-                ? `${osmSummary.roads} roads · ${osmSummary.buildings} buildings from OSM`
-                : 'Demo geography is clearly marked'}
+                ? `${osmSummary.roads} roads · ${osmSummary.buildings} buildings · ${osmSummary.parks} parks`
+                : gpsError || 'Enable GPS to replace the marked preview'}
             </small>
           </div>
-          <button className="gps-button" disabled={locating} onClick={requestLocation}>
-            {locating ? 'Locating…' : <><LocateFixed size={11} /> GPS</>}
+          <button
+            className={`gps-button ${trackingEnabled ? 'tracking' : ''}`}
+            disabled={locating}
+            onClick={trackingEnabled ? stopLocation : requestLocation}
+          >
+            {locating ? 'Locating…' : <><LocateFixed size={11} /> {trackingEnabled ? 'Stop' : 'GPS'}</>}
           </button>
         </div>
       </aside>
 
       <aside className="side-panel right-panel glass-panel interactive">
         <div className="tool-stack">
+          <button className="tool-button" onClick={() => setMapOpen(true)} aria-label="Open real-world map">
+            <Map size={18} />
+          </button>
           <button className="tool-button has-alert" onClick={() => setView('inventory')} aria-label="Inventory">
             <Backpack size={18} />
           </button>

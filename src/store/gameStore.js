@@ -7,15 +7,33 @@ export const useGameStore = create((set) => ({
   seeds: 12,
   trees: 18,
   gpsStatus: 'idle',
-  locationLabel: 'Sanctuary preview',
-  gpsRequest: 0,
+  gpsError: null,
+  gpsReading: null,
+  trackingEnabled: false,
+  locationLabel: 'Location not enabled',
   osmSummary: null,
+  worldData: null,
+  worldOrigin: null,
+  mapOpen: false,
+  destination: null,
+  route: null,
+  routeStatus: 'idle',
+  routeError: null,
   setView: (activeView) => set({ activeView }),
   closeView: () => set({ activeView: 'explore' }),
   requestLocation: () =>
-    set((state) => ({ gpsStatus: 'locating', gpsRequest: state.gpsRequest + 1 })),
-  setGpsState: (gpsStatus, locationLabel, osmSummary = null) =>
-    set({ gpsStatus, locationLabel, osmSummary }),
+    set({ gpsStatus: 'requesting', gpsError: null, trackingEnabled: true }),
+  stopLocation: () =>
+    set({ gpsStatus: 'stopped', trackingEnabled: false }),
+  setGpsState: (gpsStatus, locationLabel, gpsError = null, osmSummary = null) =>
+    set({ gpsStatus, locationLabel, gpsError, osmSummary }),
+  setGpsReading: (gpsReading) => set({ gpsReading }),
+  setWorldData: (worldData, worldOrigin) => set({ worldData, worldOrigin }),
+  setMapOpen: (mapOpen) => set({ mapOpen }),
+  setDestination: (destination) =>
+    set({ destination, route: null, routeStatus: destination ? 'idle' : 'idle', routeError: null }),
+  setRouteState: (routeStatus, route = null, routeError = null) =>
+    set({ routeStatus, route, routeError }),
   collectSeed: () =>
     set((state) => ({
       seeds: state.seeds + 1,

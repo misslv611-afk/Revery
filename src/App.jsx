@@ -4,10 +4,13 @@ import { X } from 'lucide-react'
 import { GameWorld } from './components/world/GameWorld'
 import { GameHUD } from './components/hud/GameHUD'
 import { ViewPanel } from './components/hud/ViewPanel'
+import { MobilityMap } from './components/map/MobilityMap'
+import { useMobilityController } from './hooks/useMobilityController'
 import { useGameStore } from './store/gameStore'
 import './App.css'
 
 function App() {
+  useMobilityController()
   const activeView = useGameStore((state) => state.activeView)
   const closeView = useGameStore((state) => state.closeView)
   const [entered, setEntered] = useState(false)
@@ -22,6 +25,7 @@ function App() {
       <GameWorld />
       <div className="world-vignette" aria-hidden="true" />
       <GameHUD />
+      <MobilityMap />
 
       <AnimatePresence>
         {activeView && activeView !== 'explore' && (

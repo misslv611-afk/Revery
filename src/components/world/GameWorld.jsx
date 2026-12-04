@@ -1,8 +1,10 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { ContactShadows, Float, Html, OrbitControls, Sky, Sparkles } from '@react-three/drei'
+import {
+  ContactShadows, Float, Html, OrbitControls, Sky, Sparkles,
+} from '@react-three/drei'
 import * as THREE from 'three'
-import { fetchNearbyWorld } from '../../services/osmWorld'
+import { geoToLocal } from '../../services/mobility'
 import { useGameStore } from '../../store/gameStore'
 
 const treePositions = [
@@ -61,7 +63,7 @@ function GlowingFlower({ position, color = '#d6f37d' }) {
   )
 }
 
-function PlayerAvatar() {
+function PlayerAvatar({ position = [0.3, 0.15, 1.2], heading = null }) {
   const ref = useRef()
   useFrame(({ clock }) => {
     if (ref.current) {
@@ -70,7 +72,7 @@ function PlayerAvatar() {
     }
   })
   return (
-    <group position={[0.3, 0.15, 1.2]}>
+    <group position={position} rotation={[0, Number.isFinite(heading) ? -THREE.MathUtils.degToRad(heading) : 0, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
         <ringGeometry args={[0.42, 0.52, 32]} />
         <meshBasicMaterial color="#aee47d" transparent opacity={0.72} />
@@ -197,16 +199,54 @@ function Collectible({ position, onCollect }) {
   )
 }
 
-function Road({ points, muted = false }) {
+function Road({ points, muted = false, route = false }) {
   const geometry = useMemo(() => {
     if (points.length < 2) return null
     const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(point.x, 0.115, point.z)))
-    return new THREE.TubeGeometry(curve, Math.max(4, points.length * 3), muted ? 0.1 : 0.28, 5, false)
-  }, [points, muted])
+    return new THREE.TubeGeometry(
+      curve,
+      Math.min(180, Math.max(4, points.length * 3)),
+      route ? 0.13 : muted ? 0.1 : 0.28,
+      5,
+      false,
+    )
+  }, [points, muted, route])
   if (!geometry) return null
   return (
     <mesh geometry={geometry} receiveShadow>
-      <meshStandardMaterial color={muted ? '#777b70' : '#aa9b7c'} roughness={1} />
+      <meshStandardMaterial
+        color={route ? '#c9f07e' : muted ? '#777b70' : '#aa9b7c'}
+        emissive={route ? '#5f8f42' : '#000000'}
+        emissiveIntensity={route ? 0.8 : 0}
+        roughness={1}
+      />
+    </mesh>
+  )
+}
+
+function OSMBuilding({ building, index }) {
+  const geometry = useMemo(() => {
+    if (!building.points?.length) return null
+    const shape = new THREE.Shape()
+    building.points.forEach((point, pointIndex) => {
+      if (pointIndex === 0) shape.moveTo(point.x, -point.z)
+      else shape.lineTo(point.x, -point.z)
+    })
+    shape.closePath()
+    return new THREE.ExtrudeGeometry(shape, {
+      depth: building.height,
+      bevelEnabled: false,
+      curveSegments: 1,
+    })
+  }, [building])
+  if (!geometry) return null
+  return (
+    <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} castShadow receiveShadow>
+      <meshStandardMaterial
+        color={index % 3 === 0 ? '#8e806b' : index % 3 === 1 ? '#707c6d' : '#796a5b'}
+        flatShading
+        roughness={0.92}
+      />
     </mesh>
   )
 }
@@ -216,15 +256,7 @@ function OSMWorld({ data }) {
     <group>
       {data.roads.map((road) => <Road key={road.id} points={road.points} muted={road.kind === 'footway'} />)}
       {data.buildings.map((building, index) => (
-        <mesh
-          key={building.id}
-          position={[building.x, building.height / 2 + 0.12, building.z]}
-          castShadow
-          receiveShadow
-        >
-          <boxGeometry args={[building.width, building.height, building.depth]} />
-          <meshStandardMaterial color={index % 3 === 0 ? '#8e806b' : index % 3 === 1 ? '#707c6d' : '#796a5b'} flatShading />
-        </mesh>
+        <OSMBuilding key={building.id} building={building} index={index} />
       ))}
       {data.parks.map((park) => (
         <group key={park.id} position={[park.x, 0, park.z]}>
@@ -268,7 +300,7 @@ function DemoWorld() {
   )
 }
 
-function WorldScene({ osmData }) {
+function WorldScene({ osmData, avatarPosition, avatarHeading, routePoints, gpsStatus }) {
   const collectSeed = useGameStore((state) => state.collectSeed)
   return (
     <>
@@ -297,10 +329,20 @@ function WorldScene({ osmData }) {
         <meshStandardMaterial color="#273d30" />
       </mesh>
       {osmData ? <OSMWorld data={osmData} /> : <DemoWorld />}
-      <PlayerAvatar />
-      <Collectible position={[-3.4, 0, -2.7]} onCollect={collectSeed} />
-      <Collectible position={[3.7, 0, 2.4]} onCollect={collectSeed} />
-      <Collectible position={[8.5, 0, -8.8]} onCollect={collectSeed} />
+      {routePoints.length > 1 && <Road points={routePoints} route />}
+      <PlayerAvatar position={avatarPosition} heading={avatarHeading} />
+      {!osmData && (
+        <>
+          <Collectible position={[-3.4, 0, -2.7]} onCollect={collectSeed} />
+          <Collectible position={[3.7, 0, 2.4]} onCollect={collectSeed} />
+          <Collectible position={[8.5, 0, -8.8]} onCollect={collectSeed} />
+        </>
+      )}
+      {(gpsStatus === 'requesting' || gpsStatus === 'loading-map') && (
+        <Html position={[0, 3.4, 0]} center distanceFactor={13}>
+          <div className="map-label">Loading real surroundings…</div>
+        </Html>
+      )}
       <Sparkles count={38} scale={22} size={1.2} speed={0.18} color="#d9efaa" opacity={0.38} />
       <ContactShadows position={[0, 0.04, 0]} scale={30} blur={2.2} opacity={0.38} far={12} />
       <OrbitControls
@@ -318,36 +360,22 @@ function WorldScene({ osmData }) {
 }
 
 export function GameWorld() {
-  const gpsRequest = useGameStore((state) => state.gpsRequest)
-  const setGpsState = useGameStore((state) => state.setGpsState)
-  const [osmData, setOsmData] = useState(null)
-
-  useEffect(() => {
-    if (!gpsRequest) return undefined
-    if (!navigator.geolocation) {
-      setGpsState('unsupported', 'Geolocation unavailable')
-      return undefined
-    }
-    const controller = new AbortController()
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          setGpsState('loading-map', 'Loading nearby OSM geography')
-          const world = await fetchNearbyWorld(coords.latitude, coords.longitude, controller.signal)
-          setOsmData(world)
-          setGpsState('active', 'Live OpenStreetMap area', {
-            roads: world.roads.length,
-            buildings: world.buildings.length,
-          })
-        } catch (error) {
-          if (error.name !== 'AbortError') setGpsState('error', 'OSM unavailable · preview restored')
-        }
-      },
-      () => setGpsState('denied', 'Location not shared · preview mode'),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    )
-    return () => controller.abort()
-  }, [gpsRequest, setGpsState])
+  const osmData = useGameStore((state) => state.worldData)
+  const worldOrigin = useGameStore((state) => state.worldOrigin)
+  const gpsReading = useGameStore((state) => state.gpsReading)
+  const route = useGameStore((state) => state.route)
+  const gpsStatus = useGameStore((state) => state.gpsStatus)
+  const avatarPosition = useMemo(() => {
+    if (!gpsReading || !worldOrigin) return [0.3, 0.15, 1.2]
+    const local = geoToLocal(gpsReading.coords, worldOrigin)
+    return [local.x, 0.15, local.z]
+  }, [gpsReading, worldOrigin])
+  const routePoints = useMemo(() => {
+    if (!route?.geometry?.coordinates || !worldOrigin) return []
+    return route.geometry.coordinates
+      .map(([lng, lat]) => geoToLocal({ lat, lng }, worldOrigin))
+      .filter((point) => Math.abs(point.x) <= 24 && Math.abs(point.z) <= 24)
+  }, [route, worldOrigin])
 
   return (
     <Canvas
@@ -358,7 +386,13 @@ export function GameWorld() {
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
       <Suspense fallback={null}>
-        <WorldScene osmData={osmData} />
+        <WorldScene
+          osmData={osmData}
+          avatarPosition={avatarPosition}
+          avatarHeading={gpsReading?.headingDeg}
+          routePoints={routePoints}
+          gpsStatus={gpsStatus}
+        />
       </Suspense>
     </Canvas>
   )

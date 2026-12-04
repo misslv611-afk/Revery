@@ -22,6 +22,8 @@ export async function fetchNearbyWorld(latitude, longitude, signal) {
       way(around:320,${latitude},${longitude})["highway"];
       way(around:320,${latitude},${longitude})["building"];
       way(around:320,${latitude},${longitude})["leisure"="park"];
+      way(around:320,${latitude},${longitude})["leisure"="garden"];
+      way(around:320,${latitude},${longitude})["landuse"~"grass|forest|recreation_ground"];
     );
     (._;>;);
     out body;
@@ -57,7 +59,7 @@ export async function fetchNearbyWorld(latitude, longitude, signal) {
       if (way.tags?.highway && roads.length < 34) {
         roads.push({ id: way.id, points, kind: way.tags.highway })
       }
-      if (way.tags?.building && buildings.length < 70) {
+      if (way.tags?.building && buildings.length < 55) {
         const xs = points.map((point) => point.x)
         const zs = points.map((point) => point.z)
         const minX = Math.min(...xs)
@@ -71,9 +73,15 @@ export async function fetchNearbyWorld(latitude, longitude, signal) {
           width: Math.max(0.35, maxX - minX),
           depth: Math.max(0.35, maxZ - minZ),
           height: getHeight(way.tags),
+          points,
         })
       }
-      if (way.tags?.leisure === 'park' && parks.length < 8) {
+      if (
+        (way.tags?.leisure === 'park'
+          || way.tags?.leisure === 'garden'
+          || ['grass', 'forest', 'recreation_ground'].includes(way.tags?.landuse))
+        && parks.length < 10
+      ) {
         const x = points.reduce((sum, point) => sum + point.x, 0) / points.length
         const z = points.reduce((sum, point) => sum + point.z, 0) / points.length
         parks.push({ id: way.id, x, z })
