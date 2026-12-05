@@ -80,16 +80,11 @@ function AboutPage() {
       </div>
 
       <video
+        className="about-video"
         controls
         playsInline
         preload="metadata"
-        style={{
-          width: '100%',
-          maxHeight: '70vh',
-          borderRadius: 16,
-          background: '#000',
-          display: 'block',
-        }}
+        aria-label="Revery introduction video"
       >
         <source src="/videos/about.mp4" type="video/mp4" />
         Your browser does not support HTML video.

@@ -143,7 +143,9 @@ export function Navbar() {
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             className="rounded-xl border border-slate-800 p-2 text-slate-300 xl:hidden"
-            aria-label="Toggle navigation menu"
+            aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="revery-mobile-navigation"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -151,8 +153,8 @@ export function Navbar() {
 
         {/* Mobile / Tablet Drawer */}
         {mobileMenuOpen && (
-          <div className="border-t border-slate-800 bg-slate-950 px-4 py-3 xl:hidden">
-            <nav className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          <div id="revery-mobile-navigation" className="border-t border-slate-800 bg-slate-950 px-4 py-3 xl:hidden">
+            <nav aria-label="Mobile navigation" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
                 <NavLink
                   key={to}
