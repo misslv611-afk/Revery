@@ -1,8 +1,9 @@
+
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Backpack, BadgeCheck, Bike, CarFront, CircleUserRound, Coins, Compass, Footprints,
-  Gift, Leaf, LocateFixed, Map, MapPin, Medal, Sprout, Trees, X, Route, Users,
+  Gift, Info, Leaf, LocateFixed, Map, MapPin, Medal, Sprout, Trees, X, Route, Users,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import {
@@ -16,6 +17,7 @@ const navItems = [
   ['/rides/find', Bike, 'Book ride'],
   ['/rides/offer', CarFront, 'Offer ride'],
   ['/rides/my', Route, 'My ride'],
+  ['/about', Info, 'About'],
   ['/community', Users, 'Community'],
   ['/ecosystem', Trees, 'Ecosystem'],
   ['/rewards', Gift, 'Rewards'],
@@ -214,7 +216,9 @@ export function GameHUD() {
           <button className="tool-button" onClick={() => navigate('/rewards')} aria-label="Open achievements">
             <Medal size={18} />
           </button>
-          <button className="tool-button" onClick={() => navigate('/activities')} aria-label="Open activities"><Footprints size={18} /></button>
+          <button className="tool-button" onClick={() => navigate('/activities')} aria-label="Open activities">
+            <Footprints size={18} />
+          </button>
           <button className="tool-button" onClick={() => navigate('/dashboard')} aria-label="Open impact dashboard">
             <BadgeCheck size={18} />
           </button>

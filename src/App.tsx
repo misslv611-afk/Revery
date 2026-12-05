@@ -1,3 +1,4 @@
+
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
@@ -16,7 +17,6 @@ import { ExploreMapPage } from './pages/ExploreMapPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RewardsPage } from './pages/RewardsPage';
 import { WorldPage } from './pages/WorldPage';
-
 
 class AppErrorBoundary extends React.Component<React.PropsWithChildren, { error: Error | null }> {
   state = { error: null as Error | null };
@@ -68,6 +68,36 @@ function FeaturePortal({ title, subtitle, children, className = '' }: { title: s
   );
 }
 
+function AboutPage() {
+  return (
+    <div style={{ display: 'grid', gap: 20 }}>
+      <div>
+        <h2 style={{ margin: 0 }}>Discover Revery</h2>
+        <p style={{ lineHeight: 1.7 }}>
+          Revery brings real-world exploration, shared mobility,
+          and environmental awareness together in one experience.
+        </p>
+      </div>
+
+      <video
+        controls
+        playsInline
+        preload="metadata"
+        style={{
+          width: '100%',
+          maxHeight: '70vh',
+          borderRadius: 16,
+          background: '#000',
+          display: 'block',
+        }}
+      >
+        <source src="/videos/about.mp4" type="video/mp4" />
+        Your browser does not support HTML video.
+      </video>
+    </div>
+  );
+}
+
 function ProtectedShell() {
   const { user, loading, isSupabaseConfigured } = useAuth();
   if (loading) return <div className="app-loading"><div className="loading-orb" /><span>Entering Revery…</span></div>;
@@ -83,6 +113,7 @@ function ProtectedShell() {
         <Route path="/rides/find" element={<FeaturePortal title="Book a ride" subtitle="Find a real ride through the Revery mobility network."><FindRidePage /></FeaturePortal>} />
         <Route path="/rides/my" element={<FeaturePortal title="My rides" subtitle="Your ride requests, accepted journeys and ride history."><MyRidesPage /></FeaturePortal>} />
         <Route path="/rides/offer" element={<FeaturePortal title="Offer a ride" subtitle="Share an available seat on your route."><OfferRidePage /></FeaturePortal>} />
+        <Route path="/about" element={<FeaturePortal title="About Revery" subtitle="Discover the idea, vision and purpose behind Revery."><AboutPage /></FeaturePortal>} />
         <Route path="/map" element={<FeaturePortal title="Living mobility map" subtitle="Real roads, building footprints and location-aware routes."><ExploreMapPage /></FeaturePortal>} />
         <Route path="/ecosystem" element={<FeaturePortal className="ecosystem-portal" title="My ecosystem" subtitle="A separate living island — plant, decorate, and grow your own world."><EcosystemPage /></FeaturePortal>} />
         <Route path="/rewards" element={<FeaturePortal title="Rewards & vouchers" subtitle="Your wallet, achievements, rewards and available vouchers."><RewardsPage /></FeaturePortal>} />
